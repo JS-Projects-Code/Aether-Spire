@@ -1,0 +1,2795 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Aether Spire — 3D Sky-Temple Platformer</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    <style>
+        /* Immediate dark twilight base so there is NEVER a white screen */
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: radial-gradient(circle at 50% 35%, #1c2447 0%, #090a1a 75%);
+            color: #f8fafc;
+            font-family: 'Outfit', -apple-system, BlinkMacSystemFont, sans-serif;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-tap-highlight-color: transparent;
+            touch-action: none;
+        }
+
+        :root {
+            --glass-bg: rgba(13, 17, 34, 0.72);
+            --glass-border: rgba(255, 255, 255, 0.14);
+            --accent-cyan: #38bdf8;
+            --accent-amber: #fbbf24;
+            --accent-emerald: #34d399;
+            --accent-rose: #fb7185;
+            --text-muted: #94a3b8;
+        }
+
+        #game-canvas {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            display: block;
+            z-index: 1;
+        }
+
+        /* Top HUD Bar */
+        #hud {
+            position: fixed;
+            top: max(12px, env(safe-area-inset-top));
+            left: max(12px, env(safe-area-inset-left));
+            right: max(12px, env(safe-area-inset-right));
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            z-index: 15;
+            pointer-events: none;
+        }
+
+        .hud-group {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 7px;
+        }
+
+        .glass-pill {
+            background: var(--glass-bg);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid var(--glass-border);
+            border-radius: 14px;
+            padding: 7px 12px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+        }
+
+        .stat-label {
+            font-size: 0.66rem;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: var(--text-muted);
+            font-weight: 600;
+            line-height: 1.1;
+        }
+
+        .stat-value {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.98rem;
+            font-weight: 700;
+            color: #f8fafc;
+            line-height: 1.2;
+        }
+
+        .hud-btn {
+            pointer-events: auto;
+            cursor: pointer;
+            background: var(--glass-bg);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid var(--glass-border);
+            border-radius: 13px;
+            min-height: 44px;
+            padding: 9px 13px;
+            color: #f8fafc;
+            font-family: 'Outfit', sans-serif;
+            font-size: 0.85rem;
+            font-weight: 600;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+            transition: transform 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+            touch-action: manipulation;
+        }
+
+        .hud-btn:hover {
+            background: rgba(30, 41, 74, 0.85);
+            border-color: rgba(56, 189, 248, 0.45);
+            transform: translateY(-1px);
+        }
+
+        .hud-btn:active {
+            transform: scale(0.96);
+        }
+
+        @media (max-width: 640px) {
+            #hud {
+                top: max(8px, env(safe-area-inset-top));
+                left: max(8px, env(safe-area-inset-left));
+                right: max(8px, env(safe-area-inset-right));
+                gap: 6px;
+            }
+            .hud-group {
+                gap: 5px;
+            }
+            .glass-pill {
+                padding: 5px 9px;
+                gap: 6px;
+                border-radius: 12px;
+            }
+            .stat-label {
+                font-size: 0.58rem;
+            }
+            .stat-value {
+                font-size: 0.84rem;
+            }
+            .hud-btn {
+                min-height: 42px;
+                padding: 8px 10px;
+                font-size: 0.78rem;
+                border-radius: 12px;
+            }
+            .hud-btn .hud-btn-text {
+                display: none;
+            }
+        }
+
+        /* Toast Banner */
+        #toast {
+            position: fixed;
+            top: 76px;
+            left: 50%;
+            transform: translate(-50%, -14px);
+            background: rgba(15, 23, 42, 0.88);
+            border: 1px solid rgba(56, 189, 248, 0.5);
+            color: #e0f2fe;
+            padding: 9px 20px;
+            border-radius: 999px;
+            font-weight: 600;
+            font-size: 0.9rem;
+            letter-spacing: 0.02em;
+            box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+            opacity: 0;
+            pointer-events: none;
+            z-index: 25;
+            transition: opacity 0.25s ease, transform 0.25s ease;
+        }
+
+        #toast.visible {
+            opacity: 1;
+            transform: translate(-50%, 0);
+        }
+
+        /* Modal Overlays */
+        .overlay-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(7, 10, 24, 0.76);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 18px;
+            z-index: 40;
+            opacity: 1;
+            transition: opacity 0.25s ease;
+        }
+
+        .overlay-backdrop.hidden {
+            opacity: 0;
+            pointer-events: none;
+            visibility: hidden;
+        }
+
+        .modal-card {
+            background: rgba(16, 21, 40, 0.92);
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            border-radius: 26px;
+            padding: 28px 30px;
+            max-width: 560px;
+            width: 100%;
+            text-align: center;
+            box-shadow: 0 25px 60px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+            max-height: 92vh;
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        @media (max-width: 520px) {
+            .modal-card {
+                padding: 20px 16px;
+                border-radius: 20px;
+            }
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 5px 14px;
+            border-radius: 999px;
+            font-size: 0.74rem;
+            font-weight: 700;
+            letter-spacing: 0.09em;
+            text-transform: uppercase;
+            color: var(--accent-cyan);
+            background: rgba(56, 189, 248, 0.14);
+            border: 1px solid rgba(56, 189, 248, 0.35);
+            margin-bottom: 10px;
+        }
+
+        h1 {
+            margin: 0 0 8px 0;
+            font-size: clamp(1.75rem, 4vw, 2.45rem);
+            font-weight: 800;
+            letter-spacing: -0.02em;
+            background: linear-gradient(135deg, #ffffff 0%, #bae6fd 55%, #fbbf24 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .subtitle {
+            margin: 0 auto 20px auto;
+            font-size: 0.95rem;
+            line-height: 1.5;
+            color: #cbd5e1;
+            max-width: 460px;
+        }
+
+        .controls-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+            margin-bottom: 22px;
+            text-align: left;
+        }
+
+        @media (max-width: 520px) {
+            .controls-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .control-item {
+            background: rgba(255, 255, 255, 0.045);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 14px;
+            padding: 10px 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+        }
+
+        .key-cap {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.76rem;
+            font-weight: 700;
+            color: var(--accent-amber);
+        }
+
+        .key-desc {
+            font-size: 0.82rem;
+            color: #cbd5e1;
+        }
+
+        .btn-stack {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .primary-btn {
+            width: 100%;
+            min-height: 48px;
+            padding: 15px 24px;
+            border-radius: 16px;
+            border: none;
+            background: linear-gradient(135deg, #0ea5e9 0%, #2563eb 100%);
+            color: #ffffff;
+            font-family: 'Outfit', sans-serif;
+            font-size: 1.05rem;
+            font-weight: 800;
+            letter-spacing: 0.02em;
+            cursor: pointer;
+            box-shadow: 0 10px 26px rgba(14, 165, 233, 0.4);
+            transition: transform 0.16s ease, box-shadow 0.16s ease, opacity 0.16s ease;
+            touch-action: manipulation;
+        }
+
+        .primary-btn:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 14px 32px rgba(14, 165, 233, 0.55);
+        }
+
+        .primary-btn:disabled {
+            opacity: 0.55;
+            cursor: wait;
+        }
+
+        .secondary-btn {
+            width: 100%;
+            min-height: 46px;
+            padding: 13px 22px;
+            border-radius: 14px;
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            background: rgba(255, 255, 255, 0.06);
+            color: #e2e8f0;
+            font-family: 'Outfit', sans-serif;
+            font-size: 0.96rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.16s ease, border-color 0.16s ease;
+            touch-action: manipulation;
+        }
+
+        .secondary-btn:hover {
+            background: rgba(255, 255, 255, 0.13);
+            border-color: rgba(255, 255, 255, 0.32);
+        }
+
+        .reward-btn {
+            width: 100%;
+            min-height: 48px;
+            padding: 15px 24px;
+            border-radius: 16px;
+            border: 1px solid rgba(251, 191, 36, 0.6);
+            background: linear-gradient(135deg, #fbbf24 0%, #d97706 100%);
+            color: #090d1e;
+            font-family: 'Outfit', sans-serif;
+            font-size: 1.04rem;
+            font-weight: 800;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 9px;
+            box-shadow: 0 10px 26px rgba(245, 158, 11, 0.4);
+            transition: transform 0.16s ease, box-shadow 0.16s ease;
+            touch-action: manipulation;
+        }
+
+        .reward-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 14px 32px rgba(245, 158, 11, 0.55);
+        }
+
+        /* Level Select Grid */
+        .level-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 10px;
+            margin-bottom: 20px;
+            text-align: left;
+        }
+
+        .level-card {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.11);
+            border-radius: 16px;
+            padding: 12px 15px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            cursor: pointer;
+            transition: all 0.18s ease;
+            touch-action: manipulation;
+        }
+
+        .level-card:hover:not(.locked) {
+            background: rgba(56, 189, 248, 0.15);
+            border-color: rgba(56, 189, 248, 0.5);
+            transform: translateX(3px);
+        }
+
+        .level-card.active-level {
+            border-color: var(--accent-cyan);
+            background: rgba(56, 189, 248, 0.12);
+        }
+
+        .level-card.locked {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
+
+        .level-info-title {
+            font-weight: 700;
+            font-size: 0.98rem;
+            color: #f8fafc;
+        }
+
+        .level-info-sub {
+            font-size: 0.79rem;
+            color: var(--text-muted);
+            margin-top: 2px;
+        }
+
+        .level-meta {
+            text-align: right;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.78rem;
+            color: var(--accent-amber);
+            white-space: nowrap;
+        }
+
+        /* Victory Stats */
+        .victory-stats {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .v-stat-box {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 14px;
+            padding: 11px 8px;
+        }
+
+        .v-stat-val {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 1.05rem;
+            font-weight: 700;
+            color: #f8fafc;
+            margin-top: 3px;
+        }
+
+        /* Mobile / Tablet Touch Controls */
+        #touch-controls {
+            display: none;
+            position: fixed;
+            bottom: max(16px, env(safe-area-inset-bottom));
+            left: max(14px, env(safe-area-inset-left));
+            right: max(14px, env(safe-area-inset-right));
+            justify-content: space-between;
+            align-items: flex-end;
+            pointer-events: none;
+            z-index: 20;
+        }
+
+        #touch-controls.force-visible {
+            display: flex !important;
+        }
+
+        @media (pointer: coarse), (max-width: 820px) {
+            #touch-controls {
+                display: flex;
+            }
+        }
+
+        .joystick-base {
+            pointer-events: auto;
+            width: 124px;
+            height: 124px;
+            border-radius: 50%;
+            background: rgba(15, 23, 42, 0.62);
+            border: 2px solid rgba(255, 255, 255, 0.25);
+            backdrop-filter: blur(8px);
+            position: relative;
+        }
+
+        .joystick-knob {
+            width: 52px;
+            height: 52px;
+            border-radius: 50%;
+            background: radial-gradient(circle at 35% 35%, #7dd3fc, #0284c7);
+            border: 2px solid rgba(255, 255, 255, 0.75);
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            box-shadow: 0 6px 16px rgba(2, 132, 199, 0.5);
+        }
+
+        .touch-action-col {
+            pointer-events: auto;
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            gap: 10px;
+        }
+
+        .touch-cam-row {
+            display: flex;
+            gap: 8px;
+        }
+
+        .touch-cam-btn {
+            width: 50px;
+            height: 50px;
+            border-radius: 15px;
+            background: rgba(15, 23, 42, 0.72);
+            border: 1.5px solid rgba(255, 255, 255, 0.28);
+            color: #f8fafc;
+            font-weight: 700;
+            font-size: 0.95rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            touch-action: manipulation;
+        }
+
+        .touch-cam-btn:active {
+            background: rgba(56, 189, 248, 0.32);
+            transform: scale(0.94);
+        }
+
+        .touch-jump-btn {
+            width: 88px;
+            height: 88px;
+            border-radius: 50%;
+            background: radial-gradient(circle at 35% 35%, #38bdf8, #1d4ed8);
+            border: 2px solid rgba(255, 255, 255, 0.7);
+            color: #ffffff;
+            font-family: 'Outfit', sans-serif;
+            font-weight: 800;
+            font-size: 0.95rem;
+            letter-spacing: 0.04em;
+            box-shadow: 0 10px 24px rgba(29, 78, 216, 0.55);
+            touch-action: manipulation;
+        }
+
+        .touch-jump-btn:active {
+            transform: scale(0.92);
+        }
+
+        #error-banner {
+            display: none;
+            margin-top: 14px;
+            padding: 12px 14px;
+            border-radius: 12px;
+            background: rgba(244, 63, 94, 0.16);
+            border: 1px solid rgba(244, 63, 94, 0.5);
+            color: #fecdd3;
+            font-size: 0.86rem;
+        }
+
+        /* Optional Poki SDK Event Monitor in Menu / Pause Drawer */
+        .sdk-monitor-box {
+            margin-top: 16px;
+            padding: 10px 12px;
+            border-radius: 14px;
+            background: rgba(9, 13, 28, 0.72);
+            border: 1px solid rgba(255, 255, 255, 0.09);
+            text-align: left;
+        }
+
+        .sdk-monitor-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            font-size: 0.74rem;
+            color: var(--text-muted);
+        }
+
+        .sdk-toggle-btn {
+            cursor: pointer;
+            background: rgba(56, 189, 248, 0.14);
+            border: 1px solid rgba(56, 189, 248, 0.35);
+            color: #bae6fd;
+            border-radius: 999px;
+            padding: 4px 10px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.7rem;
+            font-weight: 700;
+            transition: background 0.15s ease;
+        }
+
+        .sdk-toggle-btn:hover {
+            background: rgba(56, 189, 248, 0.25);
+        }
+
+        .sdk-log-feed {
+            display: none;
+            margin-top: 8px;
+            max-height: 92px;
+            overflow-y: auto;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.69rem;
+            line-height: 1.45;
+            color: #a5f3fc;
+            background: rgba(2, 6, 23, 0.75);
+            border-radius: 10px;
+            padding: 8px 10px;
+        }
+
+        .sdk-log-feed.open {
+            display: block;
+        }
+    </style>
+</head>
+<body>
+    <!-- Main WebGL Canvas -->
+    <canvas id="game-canvas"></canvas>
+
+    <!-- HUD -->
+    <div id="hud">
+        <div class="hud-group">
+            <div class="glass-pill">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#c084fc" stroke-width="2.2">
+                    <polygon points="12 2 2 7 12 12 22 7 12 2"/>
+                    <polyline points="2 17 12 22 22 17"/>
+                    <polyline points="2 12 12 17 22 12"/>
+                </svg>
+                <div>
+                    <div class="stat-label" id="level-name-label">Sunlit Ascent</div>
+                    <div class="stat-value"><span id="level-num">1</span> / 5</div>
+                </div>
+            </div>
+
+            <div class="glass-pill">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                    <polygon points="12,2 20,9 12,22 4,9" fill="#38bdf8" stroke="#bae6fd" stroke-width="1.5"/>
+                    <polygon points="12,2 20,9 12,12" fill="#7dd3fc" opacity="0.65"/>
+                </svg>
+                <div>
+                    <div class="stat-label">Aether Shards</div>
+                    <div class="stat-value"><span id="crystal-count">0</span> / <span id="crystal-total">8</span></div>
+                </div>
+            </div>
+
+            <div class="glass-pill">
+                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#fbbf24" stroke-width="2.2">
+                    <circle cx="12" cy="13" r="8"/>
+                    <path d="M12 9v4l2.5 2.5M9 2h6"/>
+                </svg>
+                <div>
+                    <div class="stat-label">Time</div>
+                    <div class="stat-value" id="timer-display">00:00.0</div>
+                </div>
+            </div>
+
+            <div class="glass-pill">
+                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#fb7185" stroke-width="2.2">
+                    <path d="M12 2a8 8 0 0 0-8 8c0 3.1 1.7 5.8 4.2 7.1V20a1 1 0 0 0 1 1h5.6a1 1 0 0 0 1-1v-2.9A8 8 0 0 0 20 10a8 8 0 0 0-8-8z"/>
+                    <circle cx="9" cy="11" r="1.3" fill="#fb7185"/>
+                    <circle cx="15" cy="11" r="1.3" fill="#fb7185"/>
+                </svg>
+                <div>
+                    <div class="stat-label">Falls</div>
+                    <div class="stat-value" id="death-count">0</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="hud-group">
+            <button class="hud-btn" id="btn-mute" title="Toggle Sound (M)" aria-label="Toggle Sound">
+                <svg id="icon-sound-on" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3">
+                    <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+                    <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+                    <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+                </svg>
+                <svg id="icon-sound-off" style="display:none" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3">
+                    <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+                    <line x1="23" y1="9" x2="17" y2="15"/>
+                    <line x1="17" y1="9" x2="23" y2="15"/>
+                </svg>
+                <span class="hud-btn-text" id="mute-label">Sound</span>
+            </button>
+            <button class="hud-btn" id="btn-levels" title="Select Stage" aria-label="Select Stage">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3">
+                    <line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/>
+                    <line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/>
+                </svg>
+                <span class="hud-btn-text">Stages</span>
+            </button>
+            <button class="hud-btn" id="btn-respawn" title="Respawn at Checkpoint (R)" aria-label="Respawn at Checkpoint">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3">
+                    <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+                    <path d="M3 3v5h5"/>
+                </svg>
+                <span class="hud-btn-text">Respawn</span>
+            </button>
+            <button class="hud-btn" id="btn-pause" title="Pause Game (Esc / P)" aria-label="Pause Game">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3">
+                    <rect x="6" y="4" width="4" height="16" rx="1"/>
+                    <rect x="14" y="4" width="4" height="16" rx="1"/>
+                </svg>
+                <span class="hud-btn-text">Pause</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Event Toast -->
+    <div id="toast">Checkpoint Activated</div>
+
+    <!-- Main / Pause Menu Overlay (Immediately visible on page load) -->
+    <div class="overlay-backdrop" id="menu-overlay">
+        <div class="modal-card">
+            <div class="badge" id="menu-badge">Sky-Temple Odyssey</div>
+            <h1 id="menu-title">AETHER SPIRE</h1>
+            <p class="subtitle" id="menu-subtitle">Ascend 5 floating sky-temples at twilight. Master momentum, variable jumps, and double-jumps to reach the Aether Portal.</p>
+
+            <div class="controls-grid">
+                <div class="control-item">
+                    <span class="key-cap">WASD / ARROWS / JOYSTICK</span>
+                    <span class="key-desc">Move & Air Control</span>
+                </div>
+                <div class="control-item">
+                    <span class="key-cap">SPACE / JUMP BTN (x2)</span>
+                    <span class="key-desc">Variable Jump & Double Jump</span>
+                </div>
+                <div class="control-item">
+                    <span class="key-cap">DRAG / Q & E / ↺ ↻</span>
+                    <span class="key-desc">Orbit & Pitch Camera</span>
+                </div>
+                <div class="control-item">
+                    <span class="key-cap">R / M / P</span>
+                    <span class="key-desc">Respawn / Mute / Pause</span>
+                </div>
+            </div>
+
+            <div class="btn-stack">
+                <button class="primary-btn" id="btn-start" disabled>Loading 3D Engine...</button>
+                <button class="secondary-btn" id="btn-open-stages">Select Stage (5 Levels)</button>
+                <button class="secondary-btn" id="btn-restart-level" style="display:none;">Restart Current Stage</button>
+            </div>
+
+            <div class="sdk-monitor-box" id="sdk-monitor-box">
+                <div class="sdk-monitor-header">
+                    <span>Poki Lifecycle Guard: <strong id="sdk-status-text" style="color:#38bdf8;">Booting</strong></span>
+                    <button type="button" class="sdk-toggle-btn" id="btn-toggle-sdk-log">Show SDK Log</button>
+                </div>
+                <div class="sdk-log-feed" id="sdk-log-feed"></div>
+            </div>
+
+            <div id="error-banner"></div>
+        </div>
+    </div>
+
+    <!-- Level Select Modal -->
+    <div class="overlay-backdrop hidden" id="levels-overlay">
+        <div class="modal-card">
+            <div class="badge">Sanctum Atlas</div>
+            <h1>SELECT STAGE</h1>
+            <p class="subtitle">Choose any unlocked sky-temple stage. Best speedrun times and shard records are saved automatically.</p>
+            <div class="level-grid" id="level-grid"></div>
+            <button class="secondary-btn" id="btn-close-levels">Back</button>
+        </div>
+    </div>
+
+    <!-- Fall / Defeat Instant-Revive Modal (Poki Rewarded Break Hook) -->
+    <div class="overlay-backdrop hidden" id="defeat-overlay">
+        <div class="modal-card">
+            <div class="badge" style="color: #fb7185; border-color: rgba(251,113,133,0.45); background: rgba(251,113,133,0.15);">Fallen Into The Abyss</div>
+            <h1>LOST YOUR FOOTING</h1>
+            <p class="subtitle">Return to your last Sanctum Checkpoint, or watch a short sponsor video to instantly revive right where you fell with shield protection.</p>
+
+            <div class="btn-stack">
+                <button class="reward-btn" id="btn-reward-revive">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+                        <polygon points="5 3 19 12 5 21 5 3"/>
+                    </svg>
+                    Watch Ad to Instant Revive
+                </button>
+                <button class="primary-btn" id="btn-checkpoint-respawn">Respawn at Checkpoint</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Victory Modal -->
+    <div class="overlay-backdrop hidden" id="victory-overlay">
+        <div class="modal-card">
+            <div class="badge" id="vic-badge" style="color: #fbbf24; border-color: rgba(251,191,36,0.45); background: rgba(251,191,36,0.15);">Stage Cleared</div>
+            <h1 id="vic-title">SANCTUM HARMONIZED</h1>
+            <p class="subtitle" id="vic-subtitle">You activated the Aether Portal and unlocked the next stage of the spire.</p>
+
+            <div class="victory-stats">
+                <div class="v-stat-box">
+                    <div class="stat-label">Stage Time</div>
+                    <div class="v-stat-val" id="vic-time">00:00.0</div>
+                </div>
+                <div class="v-stat-box">
+                    <div class="stat-label">Shards</div>
+                    <div class="v-stat-val" id="vic-crystals">8 / 8</div>
+                </div>
+                <div class="v-stat-box">
+                    <div class="stat-label">Best Time</div>
+                    <div class="v-stat-val" id="vic-best">--:--.-</div>
+                </div>
+            </div>
+
+            <div class="btn-stack">
+                <button class="primary-btn" id="btn-next-level">Continue to Next Stage</button>
+                <button class="secondary-btn" id="btn-replay-level">Replay Stage</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Mobile / Tablet Touch Controls -->
+    <div id="touch-controls">
+        <div class="joystick-base" id="joystick-zone">
+            <div class="joystick-knob" id="joystick-knob"></div>
+        </div>
+        <div class="touch-action-col">
+            <div class="touch-cam-row">
+                <button class="touch-cam-btn" id="touch-cam-left" aria-label="Rotate Camera Left">↺</button>
+                <button class="touch-cam-btn" id="touch-cam-right" aria-label="Rotate Camera Right">↻</button>
+            </div>
+            <button class="touch-jump-btn" id="touch-jump-btn">JUMP</button>
+        </div>
+    </div>
+
+    <script>
+    (function () {
+        'use strict';
+
+        // ============================================================
+        // STRICT POKI LIFECYCLE GUARD & SDK BRIDGE
+        // ============================================================
+        var PokiLifecycleGuard = {
+            sdk: null,
+            initStarted: false,
+            initCompleted: false,
+            initPromise: null,
+            loadingFinishedFired: false,
+            isGameplayActive: false,
+            adBreakInProgress: false,
+            debugLogEnabled: false,
+            logs: [],
+
+            record: function (eventName, detail) {
+                var stamp = new Date().toISOString().slice(11, 23);
+                var entry = '[' + stamp + '] ' + eventName + (detail ? ' (' + detail + ')' : '');
+                this.logs.unshift(entry);
+                if (this.logs.length > 35) this.logs.length = 35;
+
+                try {
+                    if (window.console && typeof window.console.info === 'function') {
+                        window.console.info('[PokiLifecycleGuard]', entry);
+                    }
+                } catch (e) {}
+
+                this.renderUI();
+            },
+
+            setDebugLogEnabled: function (enabled) {
+                this.debugLogEnabled = Boolean(enabled);
+                if (this.debugLogEnabled) {
+                    this.record('DEBUG_LOG_ENABLED', 'isGameplayActive=' + this.isGameplayActive);
+                }
+                this.renderUI();
+            },
+
+            renderUI: function () {
+                var statusEl = document.getElementById('sdk-status-text');
+                var feedEl = document.getElementById('sdk-log-feed');
+                var btnEl = document.getElementById('btn-toggle-sdk-log');
+
+                if (statusEl) {
+                    if (this.adBreakInProgress) {
+                        statusEl.textContent = 'Ad Break';
+                        statusEl.style.color = '#fbbf24';
+                    } else if (this.isGameplayActive) {
+                        statusEl.textContent = 'Gameplay Active';
+                        statusEl.style.color = '#34d399';
+                    } else if (this.loadingFinishedFired) {
+                        statusEl.textContent = 'Ready (Idle)';
+                        statusEl.style.color = '#38bdf8';
+                    } else {
+                        statusEl.textContent = 'Initializing';
+                        statusEl.style.color = '#94a3b8';
+                    }
+                }
+
+                if (btnEl) {
+                    btnEl.textContent = this.debugLogEnabled ? 'Hide SDK Log' : 'Show SDK Log';
+                }
+
+                if (feedEl) {
+                    feedEl.classList.toggle('open', this.debugLogEnabled);
+                    if (this.debugLogEnabled) {
+                        feedEl.innerHTML = this.logs.length
+                            ? this.logs.map(function (line) { return '<div>' + line + '</div>'; }).join('')
+                            : '<div>Waiting for lifecycle events...</div>';
+                    }
+                }
+            },
+
+            initOnce: function () {
+                var self = this;
+                if (this.initPromise) {
+                    this.record('init() IGNORED', 'already started');
+                    return this.initPromise;
+                }
+                this.initStarted = true;
+
+                this.initPromise = new Promise(function (resolve) {
+                    var hasRealSdk = Boolean(window.PokiSDK && typeof window.PokiSDK.init === 'function');
+                    if (!hasRealSdk) {
+                        self.sdk = null;
+                        self.initCompleted = true;
+                        self.record('init() SHIM', 'local/preview fallback ready');
+                        resolve(false);
+                        return;
+                    }
+
+                    self.sdk = window.PokiSDK;
+                    self.record('init() CALL', 'awaiting PokiSDK.init()');
+                    try {
+                        self.sdk.init()
+                            .then(function () {
+                                self.initCompleted = true;
+                                self.record('init() RESOLVED', 'live SDK active');
+                                resolve(true);
+                            })
+                            .catch(function (err) {
+                                self.sdk = null;
+                                self.initCompleted = true;
+                                self.record('init() FALLBACK', err && err.message ? err.message : 'adblock/offline');
+                                resolve(false);
+                            });
+                    } catch (err) {
+                        self.sdk = null;
+                        self.initCompleted = true;
+                        self.record('init() EXCEPTION', 'using fallback');
+                        resolve(false);
+                    }
+                });
+
+                return this.initPromise;
+            },
+
+            fireGameLoadingFinishedOnce: function (reason) {
+                if (this.loadingFinishedFired) {
+                    this.record('gameLoadingFinished() BLOCKED', 'already fired');
+                    return;
+                }
+                if (!this.initCompleted) {
+                    this.record('gameLoadingFinished() DEFERRED', 'init not yet complete');
+                    return;
+                }
+
+                this.loadingFinishedFired = true;
+                this.record('gameLoadingFinished() FIRED', reason || 'world & UI ready');
+
+                if (this.sdk && typeof this.sdk.gameLoadingFinished === 'function') {
+                    try {
+                        this.sdk.gameLoadingFinished();
+                    } catch (e) {}
+                }
+            },
+
+            canStartGameplay: function () {
+                return (
+                    this.initCompleted &&
+                    this.loadingFinishedFired &&
+                    !this.adBreakInProgress &&
+                    typeof isInteractiveGameplayAllowed === 'function' &&
+                    isInteractiveGameplayAllowed()
+                );
+            },
+
+            gameplayStart: function (source) {
+                if (this.isGameplayActive) {
+                    return false;
+                }
+                if (!this.canStartGameplay()) {
+                    this.record('gameplayStart() BLOCKED', source || 'not in active play state');
+                    return false;
+                }
+
+                this.isGameplayActive = true;
+                this.record('gameplayStart() FIRED', source || 'user input');
+
+                if (this.sdk && typeof this.sdk.gameplayStart === 'function') {
+                    try {
+                        this.sdk.gameplayStart();
+                    } catch (e) {}
+                }
+                return true;
+            },
+
+            gameplayStop: function (source) {
+                if (!this.isGameplayActive) {
+                    return false;
+                }
+
+                this.isGameplayActive = false;
+                this.record('gameplayStop() FIRED', source || 'state transition');
+
+                if (this.sdk && typeof this.sdk.gameplayStop === 'function') {
+                    try {
+                        this.sdk.gameplayStop();
+                    } catch (e) {}
+                }
+                return true;
+            },
+
+            commercialBreak: function (onComplete) {
+                var self = this;
+                this.gameplayStop('before commercialBreak');
+                this.adBreakInProgress = true;
+                this.record('commercialBreak() START', 'audio muted');
+                sfx.setAdMute(true);
+
+                function finishBreak() {
+                    self.adBreakInProgress = false;
+                    sfx.setAdMute(false);
+                    self.record('commercialBreak() END', 'audio restored');
+                    if (onComplete) onComplete();
+                }
+
+                if (this.sdk && typeof this.sdk.commercialBreak === 'function') {
+                    try {
+                        this.sdk.commercialBreak(function () {
+                            sfx.setAdMute(true);
+                        }).then(finishBreak).catch(finishBreak);
+                        return;
+                    } catch (e) {}
+                }
+
+                finishBreak();
+            },
+
+            rewardedBreak: function (onResult) {
+                var self = this;
+                this.gameplayStop('before rewardedBreak');
+                this.adBreakInProgress = true;
+                this.record('rewardedBreak() START', 'audio muted');
+                sfx.setAdMute(true);
+
+                function finishReward(granted) {
+                    self.adBreakInProgress = false;
+                    sfx.setAdMute(false);
+                    self.record('rewardedBreak() END', granted ? 'reward granted' : 'reward declined/failed');
+                    if (onResult) onResult(Boolean(granted));
+                }
+
+                if (this.sdk && typeof this.sdk.rewardedBreak === 'function') {
+                    try {
+                        this.sdk.rewardedBreak(function () {
+                            sfx.setAdMute(true);
+                        }).then(function (success) {
+                            finishReward(Boolean(success));
+                        }).catch(function () {
+                            finishReward(false);
+                        });
+                        return;
+                    } catch (e) {}
+                }
+
+                finishReward(true);
+            }
+        };
+
+        var isInteractiveGameplayAllowed = function () {
+            return false;
+        };
+
+        document.getElementById('btn-toggle-sdk-log').addEventListener('click', function () {
+            PokiLifecycleGuard.setDebugLogEnabled(!PokiLifecycleGuard.debugLogEnabled);
+        });
+        PokiLifecycleGuard.renderUI();
+
+        // ============================================================
+        // SAFE STORAGE, PROCEDURAL AUDIO, CAMERA RIG & SCRIPT LOADERS
+        // ============================================================
+        function showFatalError(msg) {
+            PokiLifecycleGuard.gameplayStop('fatal error');
+            var errEl = document.getElementById('error-banner');
+            if (errEl) {
+                errEl.textContent = msg;
+                errEl.style.display = 'block';
+            }
+            var startBtn = document.getElementById('btn-start');
+            if (startBtn) {
+                startBtn.textContent = 'Unavailable';
+                startBtn.disabled = true;
+            }
+        }
+
+        var Storage = {
+            data: {
+                unlockedLevel: 0,
+                bestTimes: {},
+                bestShards: {},
+                muted: false
+            },
+            load: function () {
+                try {
+                    var raw = window.localStorage.getItem('aether_spire_save_v1');
+                    if (raw) {
+                        var parsed = JSON.parse(raw);
+                        if (parsed && typeof parsed === 'object') {
+                            if (typeof parsed.unlockedLevel === 'number') this.data.unlockedLevel = Math.max(0, Math.min(4, parsed.unlockedLevel));
+                            if (parsed.bestTimes && typeof parsed.bestTimes === 'object') this.data.bestTimes = parsed.bestTimes;
+                            if (parsed.bestShards && typeof parsed.bestShards === 'object') this.data.bestShards = parsed.bestShards;
+                            if (typeof parsed.muted === 'boolean') this.data.muted = parsed.muted;
+                        }
+                    }
+                } catch (e) {}
+            },
+            save: function () {
+                try {
+                    window.localStorage.setItem('aether_spire_save_v1', JSON.stringify(this.data));
+                } catch (e) {}
+            }
+        };
+        Storage.load();
+
+        var sfx = {
+            ctx: null,
+            userMuted: Boolean(Storage.data.muted),
+            adMuted: false,
+            init: function () {
+                if (this.ctx) {
+                    if (this.ctx.state === 'suspended') {
+                        this.ctx.resume().catch(function () {});
+                    }
+                    return;
+                }
+                try {
+                    var AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    if (AudioCtx) {
+                        this.ctx = new AudioCtx();
+                    }
+                } catch (e) {}
+                this.syncMuteUI();
+            },
+            isEffectivelyMuted: function () {
+                return this.userMuted || this.adMuted || !this.ctx;
+            },
+            setAdMute: function (muted) {
+                this.adMuted = Boolean(muted);
+                this.syncMuteUI();
+            },
+            toggleUserMute: function () {
+                this.userMuted = !this.userMuted;
+                Storage.data.muted = this.userMuted;
+                Storage.save();
+                this.syncMuteUI();
+            },
+            syncMuteUI: function () {
+                var mutedNow = this.userMuted || this.adMuted;
+                var onIcon = document.getElementById('icon-sound-on');
+                var offIcon = document.getElementById('icon-sound-off');
+                var label = document.getElementById('mute-label');
+                if (onIcon) onIcon.style.display = mutedNow ? 'none' : 'inline';
+                if (offIcon) offIcon.style.display = mutedNow ? 'inline' : 'none';
+                if (label) label.textContent = this.adMuted ? 'Ad Mute' : (this.userMuted ? 'Muted' : 'Sound');
+            },
+            tone: function (freqStart, freqEnd, duration, type, volume, delay) {
+                if (this.isEffectivelyMuted()) return;
+                try {
+                    var now = this.ctx.currentTime + (delay || 0);
+                    var osc = this.ctx.createOscillator();
+                    var gain = this.ctx.createGain();
+                    osc.type = type || 'sine';
+                    osc.frequency.setValueAtTime(freqStart, now);
+                    if (freqEnd !== null && freqEnd !== undefined) {
+                        osc.frequency.exponentialRampToValueAtTime(Math.max(20, freqEnd), now + duration);
+                    }
+                    gain.gain.setValueAtTime(0.0001, now);
+                    gain.gain.linearRampToValueAtTime(volume || 0.12, now + 0.015);
+                    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + duration + 0.02);
+                } catch (e) {}
+            },
+            jump: function (isDouble) {
+                if (isDouble) {
+                    this.tone(360, 740, 0.18, 'triangle', 0.13, 0);
+                } else {
+                    this.tone(240, 520, 0.15, 'sine', 0.13, 0);
+                }
+            },
+            land: function (impact) {
+                var vol = Math.min(0.14, Math.max(0.02, impact * 0.008));
+                this.tone(130, 58, 0.09, 'triangle', vol, 0);
+            },
+            bounce: function () {
+                this.tone(220, 880, 0.28, 'sine', 0.16, 0);
+            },
+            crystal: function (count) {
+                var pitchBoost = Math.min(360, (count || 1) * 28);
+                this.tone(620 + pitchBoost, 980 + pitchBoost, 0.16, 'sine', 0.12, 0);
+                this.tone(920 + pitchBoost, 1320 + pitchBoost, 0.14, 'triangle', 0.08, 0.05);
+            },
+            checkpoint: function () {
+                this.tone(440, 554, 0.14, 'triangle', 0.12, 0);
+                this.tone(554, 659, 0.14, 'triangle', 0.12, 0.09);
+                this.tone(659, 880, 0.24, 'sine', 0.14, 0.18);
+            },
+            hazardHit: function () {
+                this.tone(260, 72, 0.34, 'sawtooth', 0.14, 0);
+            },
+            revive: function () {
+                this.tone(392, 587, 0.16, 'sine', 0.13, 0);
+                this.tone(587, 880, 0.26, 'triangle', 0.14, 0.1);
+            },
+            victory: function () {
+                this.tone(523.25, 523.25, 0.14, 'triangle', 0.14, 0);
+                this.tone(659.25, 659.25, 0.14, 'triangle', 0.14, 0.12);
+                this.tone(783.99, 783.99, 0.16, 'triangle', 0.14, 0.24);
+                this.tone(1046.5, 1318.5, 0.42, 'sine', 0.16, 0.38);
+            }
+        };
+        sfx.syncMuteUI();
+
+        var keys = {};
+        var cameraRig = {
+            yaw: 0,
+            pitch: 0.36,
+            distance: 9.4,
+            isDragging: false,
+            lastMouseX: 0,
+            lastMouseY: 0,
+            currentPos: null,
+            currentLook: null
+        };
+
+        function loadSingleScript(src, timeoutMs) {
+            return new Promise(function (resolve, reject) {
+                var script = document.createElement('script');
+                script.src = src;
+                script.async = true;
+                var settled = false;
+                var timer = null;
+
+                function done(ok, err) {
+                    if (settled) return;
+                    settled = true;
+                    if (timer) clearTimeout(timer);
+                    if (ok) resolve(script);
+                    else reject(err || new Error('Failed to load script: ' + src));
+                }
+
+                if (timeoutMs && timeoutMs > 0) {
+                    timer = setTimeout(function () {
+                        done(false, new Error('Timed out loading script: ' + src));
+                    }, timeoutMs);
+                }
+
+                script.onload = function () { done(true); };
+                script.onerror = function () { done(false, new Error('Network error loading: ' + src)); };
+                document.head.appendChild(script);
+            });
+        }
+
+        function loadOptionalScript(src, timeoutMs) {
+            return loadSingleScript(src, timeoutMs).catch(function (err) {
+                PokiLifecycleGuard.record('OPTIONAL_SCRIPT_SKIPPED', err && err.message ? err.message : src);
+                return null;
+            });
+        }
+
+        function loadScriptSequential(urls) {
+            var idx = 0;
+            function next() {
+                if (idx >= urls.length) {
+                    return Promise.reject(new Error('All 3D library CDNs failed to load.'));
+                }
+                var url = urls[idx++];
+                return loadSingleScript(url, 8000).catch(function () {
+                    return next();
+                });
+            }
+            return next();
+        }
+
+        // ============================================================
+        // BOOTSTRAP THREE.JS ENGINE + GAME WORLD
+        // ============================================================
+        function bootGameEngine() {
+            if (!window.THREE) {
+                showFatalError('Three.js failed to initialize. Please refresh the page.');
+                return;
+            }
+
+            var canvas = document.getElementById('game-canvas');
+            var testCtx = null;
+            try {
+                testCtx = canvas.getContext('webgl2') || canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
+            } catch (e) {}
+            if (!testCtx) {
+                showFatalError('WebGL is disabled or unsupported in your browser. Please enable hardware acceleration.');
+                return;
+            }
+
+            var THREE = window.THREE;
+            cameraRig.currentPos = new THREE.Vector3(0, 5.2, 9.4);
+            cameraRig.currentLook = new THREE.Vector3(0, 1.35, 0);
+
+            var renderer = new THREE.WebGLRenderer({
+                canvas: canvas,
+                antialias: true,
+                powerPreference: 'high-performance'
+            });
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            renderer.toneMapping = THREE.ACESFilmicToneMapping;
+            renderer.toneMappingExposure = 1.12;
+
+            var scene = new THREE.Scene();
+            scene.fog = new THREE.FogExp2(0x1f2847, 0.0115);
+
+            var camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.1, 320);
+
+            window.addEventListener('resize', function () {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            });
+
+            var skyGeo = new THREE.SphereGeometry(220, 32, 20);
+            var skyMat = new THREE.ShaderMaterial({
+                side: THREE.BackSide,
+                depthWrite: false,
+                uniforms: {
+                    topColor: { value: new THREE.Color(0x0b1026) },
+                    midColor: { value: new THREE.Color(0x1e3a5f) },
+                    horizonColor: { value: new THREE.Color(0xf59e0b) }
+                },
+                vertexShader: [
+                    'varying vec3 vWorldPosition;',
+                    'void main() {',
+                    '  vec4 worldPos = modelMatrix * vec4(position, 1.0);',
+                    '  vWorldPosition = worldPos.xyz;',
+                    '  gl_Position = projectionMatrix * viewMatrix * worldPos;',
+                    '}'
+                ].join('\n'),
+                fragmentShader: [
+                    'uniform vec3 topColor;',
+                    'uniform vec3 midColor;',
+                    'uniform vec3 horizonColor;',
+                    'varying vec3 vWorldPosition;',
+                    'void main() {',
+                    '  float h = normalize(vWorldPosition).y;',
+                    '  vec3 col = mix(horizonColor, midColor, smoothstep(-0.08, 0.28, h));',
+                    '  col = mix(col, topColor, smoothstep(0.24, 0.85, h));',
+                    '  gl_FragColor = vec4(col, 1.0);',
+                    '}'
+                ].join('\n')
+            });
+            var skyDome = new THREE.Mesh(skyGeo, skyMat);
+            scene.add(skyDome);
+
+            var hemiLight = new THREE.HemisphereLight(0xbae6fd, 0x1e1b4b, 0.82);
+            scene.add(hemiLight);
+
+            var sunLight = new THREE.DirectionalLight(0xfff1d6, 1.45);
+            sunLight.castShadow = true;
+            sunLight.shadow.mapSize.width = 2048;
+            sunLight.shadow.mapSize.height = 2048;
+            sunLight.shadow.camera.near = 1;
+            sunLight.shadow.camera.far = 90;
+            var dShadow = 28;
+            sunLight.shadow.camera.left = -dShadow;
+            sunLight.shadow.camera.right = dShadow;
+            sunLight.shadow.camera.top = dShadow;
+            sunLight.shadow.camera.bottom = -dShadow;
+            sunLight.shadow.bias = -0.0006;
+            scene.add(sunLight);
+            scene.add(sunLight.target);
+
+            var rimLight = new THREE.DirectionalLight(0x38bdf8, 0.55);
+            rimLight.position.set(-18, 12, 22);
+            scene.add(rimLight);
+
+            var materials = {
+                stoneBase: new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.72, metalness: 0.12 }),
+                movingPlat: new THREE.MeshStandardMaterial({ color: 0x1d4ed8, emissive: 0x0ea5e9, emissiveIntensity: 0.22, roughness: 0.45, metalness: 0.35 }),
+                goldTrim: new THREE.MeshStandardMaterial({ color: 0xfbbf24, roughness: 0.32, metalness: 0.78 }),
+                bouncePad: new THREE.MeshStandardMaterial({ color: 0x10b981, emissive: 0x34d399, emissiveIntensity: 0.55, roughness: 0.28, metalness: 0.2 }),
+                hazard: new THREE.MeshStandardMaterial({ color: 0xf43f5e, emissive: 0xe11d48, emissiveIntensity: 0.75, roughness: 0.25, metalness: 0.4 }),
+                crystal: new THREE.MeshStandardMaterial({ color: 0x7dd3fc, emissive: 0x38bdf8, emissiveIntensity: 0.65, roughness: 0.15, metalness: 0.2 }),
+                checkpointInactive: new THREE.MeshStandardMaterial({ color: 0x64748b, emissive: 0x334155, emissiveIntensity: 0.25, roughness: 0.4, metalness: 0.6 }),
+                checkpointActive: new THREE.MeshStandardMaterial({ color: 0x34d399, emissive: 0x10b981, emissiveIntensity: 0.75, roughness: 0.25, metalness: 0.4 }),
+                portal: new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.78, side: THREE.DoubleSide }),
+                playerBody: new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.3, metalness: 0.25 }),
+                playerCloak: new THREE.MeshStandardMaterial({ color: 0x0284c7, emissive: 0x0369a1, emissiveIntensity: 0.25, roughness: 0.5 }),
+                playerVisor: new THREE.MeshStandardMaterial({ color: 0xfbbf24, emissive: 0xf59e0b, emissiveIntensity: 0.85, roughness: 0.15 })
+            };
+
+            // ============================================================
+            // PARTICLE POOL SYSTEM
+            // ============================================================
+            var particlePool = [];
+            var particleGeo = new THREE.OctahedronGeometry(0.14, 0);
+
+            function spawnParticles(origin, count, colorHex, speed, life, scaleMult) {
+                for (var i = 0; i < count; i++) {
+                    var mat = new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 1 });
+                    var mesh = new THREE.Mesh(particleGeo, mat);
+                    mesh.position.copy(origin);
+                    var s = (0.7 + Math.random() * 0.7) * (scaleMult || 1);
+                    mesh.scale.set(s, s, s);
+
+                    var theta = Math.random() * Math.PI * 2;
+                    var phi = Math.random() * Math.PI * 0.75;
+                    var spd = speed * (0.45 + Math.random() * 0.75);
+                    var vel = new THREE.Vector3(
+                        Math.sin(phi) * Math.cos(theta) * spd,
+                        Math.cos(phi) * spd + 1.4,
+                        Math.sin(phi) * Math.sin(theta) * spd
+                    );
+
+                    scene.add(mesh);
+                    particlePool.push({ mesh: mesh, vel: vel, life: life * (0.75 + Math.random() * 0.45), maxLife: life });
+                }
+            }
+
+            function updateParticles(dt) {
+                for (var i = particlePool.length - 1; i >= 0; i--) {
+                    var p = particlePool[i];
+                    p.life -= dt;
+                    if (p.life <= 0) {
+                        scene.remove(p.mesh);
+                        p.mesh.material.dispose();
+                        particlePool.splice(i, 1);
+                        continue;
+                    }
+                    p.vel.y -= 12.0 * dt;
+                    p.mesh.position.addScaledVector(p.vel, dt);
+                    p.mesh.rotation.x += 5 * dt;
+                    p.mesh.rotation.y += 6 * dt;
+                    var ratio = p.life / p.maxLife;
+                    p.mesh.material.opacity = ratio;
+                    p.mesh.scale.setScalar(ratio);
+                }
+            }
+
+            // ============================================================
+            // STYLIZED PLAYER CHARACTER & CONTACT DROP SHADOW
+            // ============================================================
+            var playerRoot = new THREE.Group();
+            scene.add(playerRoot);
+
+            var playerVisual = new THREE.Group();
+            playerRoot.add(playerVisual);
+
+            var torso = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.38, 0.72, 16), materials.playerCloak);
+            torso.position.y = 0.56;
+            torso.castShadow = true;
+            playerVisual.add(torso);
+
+            var collar = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.05, 10, 24), materials.goldTrim);
+            collar.rotation.x = Math.PI / 2;
+            collar.position.y = 0.88;
+            playerVisual.add(collar);
+
+            var head = new THREE.Mesh(new THREE.SphereGeometry(0.31, 20, 16), materials.playerBody);
+            head.position.y = 1.18;
+            head.castShadow = true;
+            playerVisual.add(head);
+
+            var visor = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.12, 0.14), materials.playerVisor);
+            visor.position.set(0, 1.19, -0.25);
+            playerVisual.add(visor);
+
+            var leftOrb = new THREE.Mesh(new THREE.SphereGeometry(0.1, 12, 12), materials.goldTrim);
+            leftOrb.position.set(-0.46, 0.84, 0);
+            playerVisual.add(leftOrb);
+
+            var rightOrb = new THREE.Mesh(new THREE.SphereGeometry(0.1, 12, 12), materials.goldTrim);
+            rightOrb.position.set(0.46, 0.84, 0);
+            playerVisual.add(rightOrb);
+
+            var dropShadowMat = new THREE.MeshBasicMaterial({ color: 0x020617, transparent: true, opacity: 0.48, depthWrite: false });
+            var dropShadow = new THREE.Mesh(new THREE.CircleGeometry(0.55, 24), dropShadowMat);
+            dropShadow.rotation.x = -Math.PI / 2;
+            scene.add(dropShadow);
+
+            var PHYSICS = {
+                gravity: 34.0,
+                maxMoveSpeed: 10.6,
+                groundAccel: 78.0,
+                groundFriction: 64.0,
+                airAccel: 44.0,
+                airFriction: 14.0,
+                jumpForce: 14.2,
+                doubleJumpForce: 12.6,
+                coyoteTime: 0.14,
+                jumpBufferTime: 0.14
+            };
+
+            var player = {
+                pos: new THREE.Vector3(0, 2.5, 0),
+                vel: new THREE.Vector3(0, 0, 0),
+                radius: 0.42,
+                height: 1.5,
+                grounded: false,
+                coyoteTimer: 0,
+                jumpBufferTimer: 0,
+                jumpsRemaining: 2,
+                maxJumps: 2,
+                facingYaw: 0,
+                squash: new THREE.Vector3(1, 1, 1),
+                standingPlatform: null,
+                checkpointPos: new THREE.Vector3(0, 2.5, 0),
+                lastSafePos: new THREE.Vector3(0, 2.5, 0),
+                invulnTimer: 0,
+                walkCycle: 0
+            };
+
+            // ============================================================
+            // 5 HANDCRAFTED SKY-TEMPLE LEVELS
+            // ============================================================
+            var levelGroup = new THREE.Group();
+            scene.add(levelGroup);
+
+            var platforms = [];
+            var bouncePads = [];
+            var hazards = [];
+            var crystals = [];
+            var checkpoints = [];
+            var goalPortal = null;
+
+            function addPlatform(x, y, z, w, h, d, options) {
+                var opts = options || {};
+                var type = opts.type || 'static';
+                var mat = type === 'moving' ? materials.movingPlat : materials.stoneBase;
+                var mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+                mesh.position.set(x, y, z);
+                mesh.castShadow = true;
+                mesh.receiveShadow = true;
+
+                var trim = new THREE.Mesh(new THREE.BoxGeometry(w + 0.08, 0.12, d + 0.08), materials.goldTrim);
+                trim.position.y = h / 2 - 0.04;
+                trim.receiveShadow = true;
+                mesh.add(trim);
+
+                if (type === 'static' && w >= 2.8 && d >= 2.8) {
+                    var under = new THREE.Mesh(new THREE.ConeGeometry(Math.min(w, d) * 0.54, h * 1.75, 4), materials.stoneBase);
+                    under.rotation.x = Math.PI;
+                    under.rotation.y = Math.PI / 4;
+                    under.position.y = -h / 2 - h * 0.82;
+                    mesh.add(under);
+                }
+
+                levelGroup.add(mesh);
+                var plat = {
+                    mesh: mesh,
+                    halfSize: new THREE.Vector3(w / 2, h / 2, d / 2),
+                    type: type,
+                    startPos: new THREE.Vector3(x, y, z),
+                    prevPos: new THREE.Vector3(x, y, z),
+                    vel: new THREE.Vector3(0, 0, 0),
+                    moveAxis: opts.moveAxis || 'x',
+                    moveRange: opts.moveRange || 0,
+                    moveSpeed: opts.moveSpeed || 1,
+                    phase: opts.phase || 0
+                };
+                platforms.push(plat);
+                return plat;
+            }
+
+            function addBouncePad(x, y, z, force) {
+                var group = new THREE.Group();
+                group.position.set(x, y, z);
+
+                var base = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.2, 0.22, 24), materials.goldTrim);
+                base.receiveShadow = true;
+                group.add(base);
+
+                var pad = new THREE.Mesh(new THREE.CylinderGeometry(0.86, 0.92, 0.26, 24), materials.bouncePad);
+                pad.position.y = 0.08;
+                group.add(pad);
+
+                levelGroup.add(group);
+                bouncePads.push({ mesh: pad, pos: new THREE.Vector3(x, y + 0.15, z), radius: 1.08, force: force || 17.8 });
+            }
+
+            function addSpinnerHazard(x, y, z, length, speed) {
+                var pivot = new THREE.Group();
+                pivot.position.set(x, y, z);
+
+                var hub = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.52, 0.85, 16), materials.goldTrim);
+                hub.castShadow = true;
+                pivot.add(hub);
+
+                var bar = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, length, 12), materials.hazard);
+                bar.rotation.z = Math.PI / 2;
+                bar.position.y = 0.22;
+                bar.castShadow = true;
+                pivot.add(bar);
+
+                levelGroup.add(pivot);
+                hazards.push({ pivot: pivot, pos: new THREE.Vector3(x, y + 0.22, z), halfLength: length / 2, radius: 0.24, speed: speed });
+            }
+
+            function addCrystal(x, y, z) {
+                var mesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.42, 0), materials.crystal);
+                mesh.position.set(x, y, z);
+                mesh.castShadow = true;
+                levelGroup.add(mesh);
+
+                crystals.push({ mesh: mesh, baseY: y, pos: new THREE.Vector3(x, y, z), collected: false, index: crystals.length });
+            }
+
+            function addCheckpoint(x, y, z) {
+                var group = new THREE.Group();
+                group.position.set(x, y, z);
+
+                var plinth = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 1.0, 0.2, 20), materials.goldTrim);
+                plinth.receiveShadow = true;
+                group.add(plinth);
+
+                var ringMesh = new THREE.Mesh(new THREE.TorusGeometry(0.75, 0.08, 12, 28), materials.checkpointInactive);
+                ringMesh.position.y = 1.05;
+                group.add(ringMesh);
+
+                levelGroup.add(group);
+                checkpoints.push({ group: group, ringMesh: ringMesh, pos: new THREE.Vector3(x, y + 1.0, z), activated: false });
+            }
+
+            function addGoalPortal(x, y, z) {
+                var group = new THREE.Group();
+                group.position.set(x, y, z);
+
+                var base = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.5, 0.35, 32), materials.goldTrim);
+                base.receiveShadow = true;
+                group.add(base);
+
+                var ring1 = new THREE.Mesh(new THREE.TorusGeometry(1.75, 0.14, 16, 40), materials.goldTrim);
+                ring1.position.y = 2.1;
+                group.add(ring1);
+
+                var ring2 = new THREE.Mesh(new THREE.TorusGeometry(1.38, 0.09, 12, 36), materials.crystal);
+                ring2.position.y = 2.1;
+                group.add(ring2);
+
+                var core = new THREE.Mesh(new THREE.CircleGeometry(1.3, 32), materials.portal);
+                core.position.y = 2.1;
+                group.add(core);
+
+                levelGroup.add(group);
+                goalPortal = { group: group, ring1: ring1, ring2: ring2, core: core, pos: new THREE.Vector3(x, y + 2.0, z) };
+            }
+
+            var LEVEL_DEFS = [
+                {
+                    name: 'Sunlit Ascent',
+                    subtitle: 'Introductory sky-terraces, an emerald bounce pad, and a shifting stone bridge (8 Shards).',
+                    sky: { top: 0x0b1026, mid: 0x1e3a5f, horizon: 0xf59e0b, fog: 0x222d4a },
+                    build: function () {
+                        addPlatform(0, 0, 0, 7.6, 1.2, 7.6);
+                        addCrystal(0, 1.6, -2.5);
+                        addPlatform(0, 0.4, -7.6, 5.2, 1.0, 5.2);
+                        addCrystal(-1.3, 1.9, -7.6);
+                        addCrystal(1.3, 1.9, -7.6);
+                        addPlatform(0, 1.0, -15.0, 5.0, 1.0, 5.0);
+                        addCrystal(0, 2.5, -15.0);
+                        addBouncePad(0, 1.5, -16.6, 17.5);
+                        addPlatform(0, 7.6, -25.0, 6.4, 1.2, 6.4);
+                        addCheckpoint(0, 8.2, -24.0);
+                        addCrystal(-1.8, 9.2, -25.5);
+                        addCrystal(1.8, 9.2, -25.5);
+                        addPlatform(0, 8.2, -33.5, 4.6, 0.9, 4.6, { type: 'moving', moveAxis: 'x', moveRange: 3.6, moveSpeed: 1.35, phase: 0 });
+                        addCrystal(0, 9.8, -33.5);
+                        addCrystal(0, 10.9, -33.5);
+                        addPlatform(0, 9.0, -43.0, 9.2, 1.4, 9.2);
+                        addGoalPortal(0, 9.7, -44.2);
+                    }
+                },
+                {
+                    name: 'Windmill Crossing',
+                    subtitle: 'Dual shifting aqueducts, chained sky-lifts, and a spinning blade guardian (10 Shards).',
+                    sky: { top: 0x09122c, mid: 0x1b2847, horizon: 0x38bdf8, fog: 0x182644 },
+                    build: function () {
+                        addPlatform(0, 0, 0, 7.2, 1.2, 7.2);
+                        addCrystal(0, 1.6, -2.2);
+                        addPlatform(0, 0.6, -8.2, 4.2, 0.9, 4.2, { type: 'moving', moveAxis: 'x', moveRange: 4.0, moveSpeed: 1.5, phase: 0 });
+                        addCrystal(0, 2.2, -8.2);
+                        addPlatform(0, 1.3, -16.2, 4.2, 0.9, 4.2, { type: 'moving', moveAxis: 'x', moveRange: 4.0, moveSpeed: 1.5, phase: Math.PI });
+                        addCrystal(0, 2.9, -16.2);
+                        addPlatform(0, 2.0, -24.8, 7.0, 1.2, 7.0);
+                        addCheckpoint(0, 2.6, -24.8);
+                        addCrystal(-2.2, 3.7, -24.8);
+                        addCrystal(2.2, 3.7, -24.8);
+                        addBouncePad(0, 2.6, -27.2, 17.6);
+                        addPlatform(0, 8.8, -35.5, 5.2, 1.1, 5.2);
+                        addCrystal(0, 10.4, -35.5);
+                        addBouncePad(0, 9.35, -37.2, 18.0);
+                        addPlatform(0, 15.8, -46.5, 6.4, 1.2, 9.2);
+                        addSpinnerHazard(0, 16.4, -46.5, 5.8, 1.85);
+                        addCrystal(-2.2, 17.5, -46.5);
+                        addCrystal(2.2, 17.5, -46.5);
+                        addPlatform(0, 16.5, -55.8, 4.0, 0.9, 4.0, { type: 'moving', moveAxis: 'y', moveRange: 2.2, moveSpeed: 1.6, phase: 0 });
+                        addCrystal(0, 18.2, -55.8);
+                        addCrystal(0, 19.3, -55.8);
+                        addPlatform(0, 18.0, -65.2, 9.5, 1.4, 9.5);
+                        addGoalPortal(0, 18.7, -66.5);
+                    }
+                },
+                {
+                    name: 'Crimson Gauntlet',
+                    subtitle: 'Counter-rotating laser pendulums, timed shuttles, and twin sanctum checkpoints (12 Shards).',
+                    sky: { top: 0x160b24, mid: 0x3b173b, horizon: 0xf43f5e, fog: 0x2b1430 },
+                    build: function () {
+                        addPlatform(0, 0, 0, 7.2, 1.2, 7.2);
+                        addCrystal(-1.6, 1.6, -2.2);
+                        addCrystal(1.6, 1.6, -2.2);
+                        addPlatform(0, 0.5, -9.8, 6.4, 1.2, 9.5);
+                        addSpinnerHazard(0, 1.1, -9.8, 5.8, 1.9);
+                        addCrystal(-2.2, 2.2, -9.8);
+                        addCrystal(2.2, 2.2, -9.8);
+                        addPlatform(0, 1.2, -19.5, 4.0, 0.9, 4.0, { type: 'moving', moveAxis: 'z', moveRange: 2.8, moveSpeed: 1.75, phase: 0 });
+                        addCrystal(0, 2.8, -19.5);
+                        addPlatform(0, 2.0, -28.2, 7.2, 1.2, 7.2);
+                        addCheckpoint(0, 2.6, -28.2);
+                        addCrystal(-2.0, 3.7, -27.2);
+                        addCrystal(2.0, 3.7, -27.2);
+                        addBouncePad(0, 2.6, -30.6, 18.5);
+                        addPlatform(0, 9.5, -42.0, 6.8, 1.2, 13.5);
+                        addSpinnerHazard(0, 10.1, -39.0, 6.2, 2.05);
+                        addSpinnerHazard(0, 10.1, -45.0, 6.2, -2.05);
+                        addCrystal(-2.3, 11.2, -42.0);
+                        addCrystal(2.3, 11.2, -42.0);
+                        addPlatform(0, 10.2, -54.0, 7.0, 1.2, 7.0);
+                        addCheckpoint(0, 10.8, -54.0);
+                        addCrystal(0, 12.0, -52.5);
+                        addPlatform(0, 11.0, -62.5, 3.8, 0.9, 3.8, { type: 'moving', moveAxis: 'x', moveRange: 4.5, moveSpeed: 1.95, phase: 0.5 });
+                        addCrystal(0, 12.6, -62.5);
+                        addCrystal(0, 13.7, -62.5);
+                        addPlatform(0, 12.2, -72.0, 9.5, 1.4, 9.5);
+                        addGoalPortal(0, 12.9, -73.4);
+                    }
+                },
+                {
+                    name: 'Skyward Labyrinth',
+                    subtitle: 'Spiral vertical tower climb, narrow ledges, and alternating high-altitude lifts (14 Shards).',
+                    sky: { top: 0x0b0f29, mid: 0x2e1f47, horizon: 0xd96b43, fog: 0x1e1b38 },
+                    build: function () {
+                        addPlatform(0, 0, 0, 7.2, 1.2, 7.2);
+                        addCrystal(-1.6, 1.6, -2.2);
+                        addCrystal(1.6, 1.6, -2.2);
+                        addPlatform(-3.6, 2.2, -6.5, 3.6, 1.0, 3.6);
+                        addCrystal(-3.6, 3.8, -6.5);
+                        addPlatform(3.6, 4.6, -11.5, 3.6, 1.0, 3.6);
+                        addCrystal(3.6, 6.2, -11.5);
+                        addPlatform(0, 7.0, -17.5, 4.0, 0.9, 4.0, { type: 'moving', moveAxis: 'y', moveRange: 2.5, moveSpeed: 1.75, phase: 0 });
+                        addCrystal(0, 9.2, -17.5);
+                        addCrystal(0, 10.3, -17.5);
+                        addPlatform(0, 10.5, -25.2, 7.0, 1.2, 7.0);
+                        addCheckpoint(0, 11.1, -25.2);
+                        addCrystal(-2.2, 12.2, -25.2);
+                        addCrystal(2.2, 12.2, -25.2);
+                        addBouncePad(0, 11.1, -27.5, 19.2);
+                        addPlatform(0, 18.6, -36.8, 4.5, 1.1, 4.5);
+                        addCrystal(0, 20.2, -36.8);
+                        addBouncePad(0, 19.15, -38.3, 19.5);
+                        addPlatform(0, 26.8, -48.0, 6.2, 1.2, 8.8);
+                        addSpinnerHazard(0, 27.4, -48.0, 5.6, 2.15);
+                        addCrystal(-2.1, 28.4, -48.0);
+                        addCrystal(2.1, 28.4, -48.0);
+                        addPlatform(0, 27.5, -57.2, 6.8, 1.2, 6.8);
+                        addCheckpoint(0, 28.1, -57.2);
+                        addPlatform(-3.2, 29.0, -64.2, 3.1, 0.9, 3.1);
+                        addCrystal(-3.2, 30.6, -64.2);
+                        addPlatform(3.2, 30.8, -70.8, 3.1, 0.9, 3.1);
+                        addCrystal(3.2, 32.4, -70.8);
+                        addPlatform(0, 32.5, -77.8, 3.6, 0.9, 3.6, { type: 'moving', moveAxis: 'x', moveRange: 3.8, moveSpeed: 2.0, phase: 0 });
+                        addCrystal(0, 34.2, -77.8);
+                        addPlatform(0, 34.2, -87.2, 9.8, 1.4, 9.8);
+                        addGoalPortal(0, 34.9, -88.6);
+                    }
+                },
+                {
+                    name: 'Aether Summit',
+                    subtitle: 'The ultimate sky-temple gauntlet combining fast monoliths, hazards, and high bounce chains (16 Shards).',
+                    sky: { top: 0x090617, mid: 0x2a1445, horizon: 0xfbbf24, fog: 0x1a1030 },
+                    build: function () {
+                        addPlatform(0, 0, 0, 7.2, 1.2, 7.2);
+                        addCrystal(-1.6, 1.6, -2.2);
+                        addCrystal(1.6, 1.6, -2.2);
+                        addPlatform(-3.8, 1.2, -8.5, 3.5, 0.9, 3.5, { type: 'moving', moveAxis: 'x', moveRange: 3.4, moveSpeed: 2.1, phase: 0 });
+                        addCrystal(-3.8, 2.8, -8.5);
+                        addPlatform(3.8, 2.6, -16.5, 3.5, 0.9, 3.5, { type: 'moving', moveAxis: 'x', moveRange: 3.4, moveSpeed: 2.1, phase: Math.PI });
+                        addCrystal(3.8, 4.2, -16.5);
+                        addPlatform(0, 4.0, -26.5, 6.2, 1.2, 9.0);
+                        addSpinnerHazard(0, 4.6, -26.5, 5.8, 2.35);
+                        addCrystal(-2.2, 5.7, -26.5);
+                        addCrystal(2.2, 5.7, -26.5);
+                        addPlatform(0, 4.8, -36.5, 6.8, 1.2, 6.8);
+                        addCheckpoint(0, 5.4, -36.5);
+                        addCrystal(-1.8, 6.6, -35.0);
+                        addCrystal(1.8, 6.6, -35.0);
+                        addPlatform(0, 6.8, -44.5, 3.6, 0.9, 3.6, { type: 'moving', moveAxis: 'y', moveRange: 3.0, moveSpeed: 1.95, phase: 0 });
+                        addCrystal(0, 9.2, -44.5);
+                        addPlatform(0, 10.5, -53.0, 4.8, 1.1, 4.8);
+                        addBouncePad(0, 11.05, -53.8, 19.6);
+                        addCrystal(0, 14.5, -58.0);
+                        addCrystal(0, 16.2, -60.5);
+                        addPlatform(0, 18.2, -65.0, 6.6, 1.2, 10.5);
+                        addSpinnerHazard(0, 18.8, -65.0, 6.2, -2.4);
+                        addCrystal(-2.2, 19.9, -63.0);
+                        addCrystal(2.2, 19.9, -67.0);
+                        addPlatform(0, 19.0, -75.5, 6.8, 1.2, 6.8);
+                        addCheckpoint(0, 19.6, -75.5);
+                        addPlatform(-3.6, 20.4, -84.0, 3.3, 0.9, 3.3, { type: 'moving', moveAxis: 'z', moveRange: 2.6, moveSpeed: 2.1, phase: 0 });
+                        addCrystal(-3.6, 22.0, -84.0);
+                        addPlatform(3.6, 22.0, -92.5, 3.3, 0.9, 3.3, { type: 'moving', moveAxis: 'x', moveRange: 3.4, moveSpeed: 2.2, phase: 1.0 });
+                        addCrystal(3.6, 23.6, -92.5);
+                        addPlatform(0, 23.8, -101.5, 3.4, 0.9, 3.4, { type: 'moving', moveAxis: 'y', moveRange: 2.4, moveSpeed: 2.0, phase: 0.5 });
+                        addCrystal(0, 25.6, -101.5);
+                        addCrystal(0, 26.8, -101.5);
+                        addPlatform(0, 26.2, -112.5, 11.0, 1.5, 11.0);
+                        addGoalPortal(0, 26.95, -114.0);
+                    }
+                }
+            ];
+
+            function clearLevelEntities() {
+                while (levelGroup.children.length > 0) {
+                    levelGroup.remove(levelGroup.children[0]);
+                }
+                platforms.length = 0;
+                bouncePads.length = 0;
+                hazards.length = 0;
+                crystals.length = 0;
+                checkpoints.length = 0;
+                goalPortal = null;
+            }
+
+            var currentLevelIndex = 0;
+            var gameState = 'menu';
+            var sceneReadyForPoki = false;
+            var elapsedTime = 0;
+            var collectedCount = 0;
+            var deathCount = 0;
+            var toastTimeout = null;
+
+            var touchInput = {
+                moveX: 0,
+                moveZ: 0,
+                activeId: null,
+                camRotDir: 0
+            };
+
+            function clearTransientInputs() {
+                for (var k in keys) {
+                    if (Object.prototype.hasOwnProperty.call(keys, k)) {
+                        keys[k] = false;
+                    }
+                }
+                touchInput.moveX = 0;
+                touchInput.moveZ = 0;
+                touchInput.activeId = null;
+                touchInput.camRotDir = 0;
+                player.jumpBufferTimer = 0;
+            }
+
+            function loadLevel(idx) {
+                currentLevelIndex = Math.max(0, Math.min(LEVEL_DEFS.length - 1, idx));
+                var lvl = LEVEL_DEFS[currentLevelIndex];
+
+                clearLevelEntities();
+                for (var i = particlePool.length - 1; i >= 0; i--) {
+                    scene.remove(particlePool[i].mesh);
+                    if (particlePool[i].mesh.material && particlePool[i].mesh.material.dispose) {
+                        particlePool[i].mesh.material.dispose();
+                    }
+                }
+                particlePool.length = 0;
+
+                if (lvl.sky) {
+                    skyMat.uniforms.topColor.value.setHex(lvl.sky.top);
+                    skyMat.uniforms.midColor.value.setHex(lvl.sky.mid);
+                    skyMat.uniforms.horizonColor.value.setHex(lvl.sky.horizon);
+                    if (scene.fog) scene.fog.color.setHex(lvl.sky.fog);
+                }
+
+                lvl.build();
+
+                var spawnPos = new THREE.Vector3(0, 2.0, 0);
+                if (platforms.length > 0) {
+                    var firstPlat = platforms[0];
+                    spawnPos.set(
+                        firstPlat.startPos.x,
+                        firstPlat.startPos.y + firstPlat.halfSize.y,
+                        firstPlat.startPos.z
+                    );
+                }
+
+                player.pos.copy(spawnPos);
+                player.vel.set(0, 0, 0);
+                player.grounded = true;
+                player.coyoteTimer = 0;
+                player.jumpBufferTimer = 0;
+                player.jumpsRemaining = player.maxJumps;
+                player.facingYaw = 0;
+                player.squash.set(1, 1, 1);
+                player.standingPlatform = platforms[0] || null;
+                player.checkpointPos.copy(spawnPos);
+                player.lastSafePos.copy(spawnPos);
+                player.invulnTimer = 0;
+                playerVisual.visible = true;
+
+                cameraRig.yaw = 0;
+                cameraRig.pitch = 0.36;
+                cameraRig.distance = 9.4;
+                cameraRig.currentPos.set(spawnPos.x, spawnPos.y + 4.4, spawnPos.z + 8.8);
+                cameraRig.currentLook.set(spawnPos.x, spawnPos.y + 1.35, spawnPos.z);
+
+                elapsedTime = 0;
+                collectedCount = 0;
+                accumulator = 0;
+
+                document.getElementById('level-name-label').textContent = lvl.name;
+                document.getElementById('level-num').textContent = String(currentLevelIndex + 1);
+                document.getElementById('crystal-count').textContent = '0';
+                document.getElementById('crystal-total').textContent = String(crystals.length);
+                document.getElementById('timer-display').textContent = '00:00.0';
+                document.getElementById('death-count').textContent = String(deathCount);
+            }
+
+            isInteractiveGameplayAllowed = function () {
+                return gameState === 'playing' && !PokiLifecycleGuard.adBreakInProgress;
+            };
+
+            var touchControlsEl = document.getElementById('touch-controls');
+            if (('ontouchstart' in window) || (navigator.maxTouchPoints > 0) || (window.innerWidth <= 820)) {
+                touchControlsEl.classList.add('force-visible');
+            }
+            window.addEventListener('touchstart', function () {
+                touchControlsEl.classList.add('force-visible');
+            }, { once: true, passive: true });
+
+            function triggerJumpPress() {
+                player.jumpBufferTimer = PHYSICS.jumpBufferTime;
+            }
+
+            function triggerJumpRelease() {
+                if (player.vel.y > 4.2) {
+                    player.vel.y *= 0.56;
+                }
+            }
+
+            window.addEventListener('keydown', function (e) {
+                var code = e.code;
+                if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].indexOf(code) !== -1) {
+                    e.preventDefault();
+                }
+                if (!keys[code]) {
+                    keys[code] = true;
+                    if (code === 'Space' && gameState === 'playing') {
+                        PokiLifecycleGuard.gameplayStart('jump input');
+                        triggerJumpPress();
+                    }
+                    if (code === 'KeyR' && gameState === 'playing') {
+                        respawnAtCheckpoint();
+                    }
+                    if (code === 'KeyM') {
+                        sfx.toggleUserMute();
+                    }
+                    if ((code === 'Escape' || code === 'KeyP') && (gameState === 'playing' || gameState === 'paused')) {
+                        togglePause();
+                    }
+                }
+            });
+
+            window.addEventListener('keyup', function (e) {
+                var code = e.code;
+                keys[code] = false;
+                if (code === 'Space' && gameState === 'playing') {
+                    triggerJumpRelease();
+                }
+            });
+
+            canvas.addEventListener('mousedown', function (e) {
+                cameraRig.isDragging = true;
+                cameraRig.lastMouseX = e.clientX;
+                cameraRig.lastMouseY = e.clientY;
+            });
+
+            window.addEventListener('mouseup', function () {
+                cameraRig.isDragging = false;
+            });
+
+            window.addEventListener('mousemove', function (e) {
+                if (!cameraRig.isDragging) return;
+                var dx = e.clientX - cameraRig.lastMouseX;
+                var dy = e.clientY - cameraRig.lastMouseY;
+                cameraRig.lastMouseX = e.clientX;
+                cameraRig.lastMouseY = e.clientY;
+
+                cameraRig.yaw -= dx * 0.0065;
+                cameraRig.pitch = Math.max(0.08, Math.min(1.18, cameraRig.pitch + dy * 0.0055));
+            });
+
+            canvas.addEventListener('wheel', function (e) {
+                cameraRig.distance = Math.max(5.0, Math.min(16.0, cameraRig.distance + e.deltaY * 0.005));
+            }, { passive: true });
+
+            // One-finger touch drag on canvas to orbit camera without conflicting with joystick/buttons
+            var camTouchId = null;
+            var lastCamTouchX = 0;
+            var lastCamTouchY = 0;
+            canvas.addEventListener('touchstart', function (e) {
+                if (gameState !== 'playing' || camTouchId !== null) return;
+                for (var i = 0; i < e.changedTouches.length; i++) {
+                    var t = e.changedTouches[i];
+                    if (t.clientX > window.innerWidth * 0.34 && t.clientY < window.innerHeight * 0.78) {
+                        camTouchId = t.identifier;
+                        lastCamTouchX = t.clientX;
+                        lastCamTouchY = t.clientY;
+                        PokiLifecycleGuard.gameplayStart('touch camera drag');
+                        break;
+                    }
+                }
+            }, { passive: true });
+
+            canvas.addEventListener('touchmove', function (e) {
+                if (camTouchId === null) return;
+                for (var i = 0; i < e.changedTouches.length; i++) {
+                    var t = e.changedTouches[i];
+                    if (t.identifier === camTouchId) {
+                        var dx = t.clientX - lastCamTouchX;
+                        var dy = t.clientY - lastCamTouchY;
+                        lastCamTouchX = t.clientX;
+                        lastCamTouchY = t.clientY;
+                        cameraRig.yaw -= dx * 0.0085;
+                        cameraRig.pitch = Math.max(0.08, Math.min(1.18, cameraRig.pitch + dy * 0.0065));
+                        break;
+                    }
+                }
+            }, { passive: true });
+
+            function releaseCamTouch(e) {
+                if (camTouchId === null) return;
+                for (var i = 0; i < e.changedTouches.length; i++) {
+                    if (e.changedTouches[i].identifier === camTouchId) {
+                        camTouchId = null;
+                        break;
+                    }
+                }
+            }
+            canvas.addEventListener('touchend', releaseCamTouch, { passive: true });
+            canvas.addEventListener('touchcancel', releaseCamTouch, { passive: true });
+
+            // Touch Joystick & Buttons
+            var joyZone = document.getElementById('joystick-zone');
+            var joyKnob = document.getElementById('joystick-knob');
+            var touchJumpBtn = document.getElementById('touch-jump-btn');
+            var touchCamLeft = document.getElementById('touch-cam-left');
+            var touchCamRight = document.getElementById('touch-cam-right');
+
+            function updateJoystick(touch) {
+                var rect = joyZone.getBoundingClientRect();
+                var cx = rect.left + rect.width / 2;
+                var cy = rect.top + rect.height / 2;
+                var maxR = rect.width * 0.38;
+                var dx = touch.clientX - cx;
+                var dy = touch.clientY - cy;
+                var dist = Math.hypot(dx, dy);
+                if (dist > maxR) {
+                    dx = (dx / dist) * maxR;
+                    dy = (dy / dist) * maxR;
+                }
+                joyKnob.style.transform = 'translate(calc(-50% + ' + dx + 'px), calc(-50% + ' + dy + 'px))';
+                touchInput.moveX = dx / maxR;
+                touchInput.moveZ = dy / maxR;
+            }
+
+            joyZone.addEventListener('touchstart', function (e) {
+                e.preventDefault();
+                if (gameState === 'playing') PokiLifecycleGuard.gameplayStart('touch joystick');
+                var t = e.changedTouches[0];
+                touchInput.activeId = t.identifier;
+                updateJoystick(t);
+            }, { passive: false });
+
+            joyZone.addEventListener('touchmove', function (e) {
+                e.preventDefault();
+                for (var i = 0; i < e.changedTouches.length; i++) {
+                    if (e.changedTouches[i].identifier === touchInput.activeId) {
+                        updateJoystick(e.changedTouches[i]);
+                    }
+                }
+            }, { passive: false });
+
+            function resetJoystick(e) {
+                for (var i = 0; i < e.changedTouches.length; i++) {
+                    if (e.changedTouches[i].identifier === touchInput.activeId) {
+                        touchInput.activeId = null;
+                        touchInput.moveX = 0;
+                        touchInput.moveZ = 0;
+                        joyKnob.style.transform = 'translate(-50%, -50%)';
+                    }
+                }
+            }
+            joyZone.addEventListener('touchend', resetJoystick);
+            joyZone.addEventListener('touchcancel', resetJoystick);
+
+            touchJumpBtn.addEventListener('touchstart', function (e) {
+                e.preventDefault();
+                if (gameState === 'playing') {
+                    PokiLifecycleGuard.gameplayStart('touch jump');
+                    triggerJumpPress();
+                }
+            }, { passive: false });
+
+            touchJumpBtn.addEventListener('touchend', function (e) {
+                e.preventDefault();
+                if (gameState === 'playing') triggerJumpRelease();
+            }, { passive: false });
+
+            touchCamLeft.addEventListener('touchstart', function (e) { e.preventDefault(); touchInput.camRotDir = 1; }, { passive: false });
+            touchCamLeft.addEventListener('touchend', function (e) { e.preventDefault(); touchInput.camRotDir = 0; }, { passive: false });
+            touchCamLeft.addEventListener('touchcancel', function (e) { e.preventDefault(); touchInput.camRotDir = 0; }, { passive: false });
+            touchCamRight.addEventListener('touchstart', function (e) { e.preventDefault(); touchInput.camRotDir = -1; }, { passive: false });
+            touchCamRight.addEventListener('touchend', function (e) { e.preventDefault(); touchInput.camRotDir = 0; }, { passive: false });
+            touchCamRight.addEventListener('touchcancel', function (e) { e.preventDefault(); touchInput.camRotDir = 0; }, { passive: false });
+
+            // ============================================================
+            // UI MODALS & GAME FLOW
+            // ============================================================
+            var menuOverlay = document.getElementById('menu-overlay');
+            var levelsOverlay = document.getElementById('levels-overlay');
+            var defeatOverlay = document.getElementById('defeat-overlay');
+            var victoryOverlay = document.getElementById('victory-overlay');
+            var toastEl = document.getElementById('toast');
+
+            function hideAllOverlays() {
+                menuOverlay.classList.add('hidden');
+                levelsOverlay.classList.add('hidden');
+                defeatOverlay.classList.add('hidden');
+                victoryOverlay.classList.add('hidden');
+            }
+
+            function showToast(msg) {
+                toastEl.textContent = msg;
+                toastEl.classList.add('visible');
+                clearTimeout(toastTimeout);
+                toastTimeout = setTimeout(function () {
+                    toastEl.classList.remove('visible');
+                }, 2200);
+            }
+
+            function formatTime(sec) {
+                var mins = Math.floor(sec / 60);
+                var secs = Math.floor(sec % 60);
+                var tenths = Math.floor((sec * 10) % 10);
+                return String(mins).padStart(2, '0') + ':' + String(secs).padStart(2, '0') + '.' + tenths;
+            }
+
+            function renderLevelSelectGrid() {
+                var grid = document.getElementById('level-grid');
+                grid.innerHTML = '';
+                LEVEL_DEFS.forEach(function (lvl, idx) {
+                    var unlocked = idx <= Storage.data.unlockedLevel;
+                    var bestTime = Storage.data.bestTimes[idx];
+                    var bestShards = Storage.data.bestShards[idx];
+
+                    var card = document.createElement('div');
+                    card.className = 'level-card' + (unlocked ? '' : ' locked') + (idx === currentLevelIndex ? ' active-level' : '');
+                    card.innerHTML =
+                        '<div>' +
+                            '<div class="level-info-title">Stage ' + (idx + 1) + ': ' + lvl.name + (unlocked ? '' : ' <span style="font-size:0.75rem;color:#94a3b8;">(Locked)</span>') + '</div>' +
+                            '<div class="level-info-sub">' + lvl.subtitle + '</div>' +
+                        '</div>' +
+                        '<div class="level-meta">' +
+                            '<div>' + (bestTime !== undefined ? formatTime(bestTime) : '--:--.-') + '</div>' +
+                            '<div style="color:#38bdf8;margin-top:2px;">' + (bestShards !== undefined ? bestShards + ' Shards' : 'Unplayed') + '</div>' +
+                        '</div>';
+
+                    if (unlocked) {
+                        card.addEventListener('click', function () {
+                            sfx.init();
+                            loadLevel(idx);
+                            startGame();
+                        });
+                    }
+                    grid.appendChild(card);
+                });
+            }
+
+            function startGame() {
+                sfx.init();
+                clearTransientInputs();
+                joyKnob.style.transform = 'translate(-50%, -50%)';
+                gameState = 'playing';
+                hideAllOverlays();
+                PokiLifecycleGuard.record('ENTER_PLAYING', 'stage ' + (currentLevelIndex + 1) + ' (awaiting movement/jump input)');
+            }
+
+            function togglePause() {
+                if (gameState === 'playing') {
+                    clearTransientInputs();
+                    gameState = 'paused';
+                    PokiLifecycleGuard.gameplayStop('pause menu');
+                    document.getElementById('menu-badge').textContent = 'Stage ' + (currentLevelIndex + 1) + ': ' + LEVEL_DEFS[currentLevelIndex].name;
+                    document.getElementById('menu-title').textContent = 'PAUSED';
+                    document.getElementById('menu-subtitle').textContent = 'Your progress and checkpoint are safely preserved.';
+                    document.getElementById('btn-start').textContent = 'Resume Ascent';
+                    document.getElementById('btn-restart-level').style.display = 'block';
+                    hideAllOverlays();
+                    menuOverlay.classList.remove('hidden');
+                } else if (gameState === 'paused') {
+                    startGame();
+                }
+            }
+
+            function triggerDefeatModal() {
+                if (gameState !== 'playing') return;
+                clearTransientInputs();
+                gameState = 'defeat';
+                PokiLifecycleGuard.gameplayStop('fall / hazard defeat');
+                deathCount++;
+                document.getElementById('death-count').textContent = String(deathCount);
+                sfx.hazardHit();
+                spawnParticles(player.pos, 18, 0xfb7185, 5.0, 0.6, 1.0);
+                hideAllOverlays();
+                defeatOverlay.classList.remove('hidden');
+            }
+
+            function respawnAtCheckpoint() {
+                PokiLifecycleGuard.gameplayStop('checkpoint respawn');
+                player.pos.copy(player.checkpointPos);
+                player.vel.set(0, 0, 0);
+                player.grounded = false;
+                player.standingPlatform = null;
+                player.jumpsRemaining = player.maxJumps;
+                player.squash.set(1.3, 0.7, 1.3);
+                playerVisual.visible = true;
+                spawnParticles(player.pos, 18, 0x38bdf8, 5.0, 0.6, 1.0);
+                startGame();
+            }
+
+            function instantReviveAtSafeSpot() {
+                sfx.revive();
+                player.pos.copy(player.lastSafePos);
+                player.pos.y += 0.35;
+                player.vel.set(0, 0, 0);
+                player.grounded = false;
+                player.standingPlatform = null;
+                player.jumpsRemaining = player.maxJumps;
+                player.invulnTimer = 2.8;
+                player.squash.set(0.75, 1.35, 0.75);
+                playerVisual.visible = true;
+                spawnParticles(player.pos, 26, 0xfbbf24, 6.0, 0.75, 1.15);
+                showToast('Aether Shield Revive!');
+                startGame();
+            }
+
+            function triggerVictory() {
+                if (gameState !== 'playing') return;
+                clearTransientInputs();
+                gameState = 'victory';
+                PokiLifecycleGuard.gameplayStop('stage completed');
+                sfx.victory();
+                spawnParticles(player.pos, 45, 0xfbbf24, 7.5, 1.1, 1.3);
+
+                var prevBest = Storage.data.bestTimes[currentLevelIndex];
+                if (prevBest === undefined || elapsedTime < prevBest) {
+                    Storage.data.bestTimes[currentLevelIndex] = elapsedTime;
+                }
+                var prevShards = Storage.data.bestShards[currentLevelIndex] || 0;
+                if (collectedCount > prevShards) {
+                    Storage.data.bestShards[currentLevelIndex] = collectedCount;
+                }
+                if (currentLevelIndex + 1 < LEVEL_DEFS.length) {
+                    Storage.data.unlockedLevel = Math.max(Storage.data.unlockedLevel, currentLevelIndex + 1);
+                }
+                Storage.save();
+
+                var isFinalStage = currentLevelIndex === LEVEL_DEFS.length - 1;
+                document.getElementById('vic-badge').textContent = isFinalStage ? 'All 5 Sanctums Conquered' : 'Stage ' + (currentLevelIndex + 1) + ' Cleared';
+                document.getElementById('vic-title').textContent = isFinalStage ? 'AETHER MASTER' : 'SANCTUM HARMONIZED';
+                document.getElementById('vic-subtitle').textContent = isFinalStage
+                    ? 'You ascended every floating sanctum and restored the Aether Spire!'
+                    : 'Portal unlocked! Ready for Stage ' + (currentLevelIndex + 2) + ': ' + LEVEL_DEFS[currentLevelIndex + 1].name + '.';
+                document.getElementById('vic-time').textContent = formatTime(elapsedTime);
+                document.getElementById('vic-crystals').textContent = collectedCount + ' / ' + crystals.length;
+                document.getElementById('vic-best').textContent = formatTime(Storage.data.bestTimes[currentLevelIndex]);
+                document.getElementById('btn-next-level').textContent = isFinalStage ? 'Play Again from Stage 1' : 'Next: Stage ' + (currentLevelIndex + 2);
+
+                hideAllOverlays();
+                victoryOverlay.classList.remove('hidden');
+            }
+
+            var startBtn = document.getElementById('btn-start');
+            startBtn.textContent = 'Begin Ascent';
+            startBtn.disabled = false;
+            startBtn.addEventListener('click', startGame);
+
+            document.getElementById('btn-open-stages').addEventListener('click', function () {
+                renderLevelSelectGrid();
+                hideAllOverlays();
+                levelsOverlay.classList.remove('hidden');
+            });
+
+            document.getElementById('btn-levels').addEventListener('click', function () {
+                if (gameState === 'playing') {
+                    clearTransientInputs();
+                    gameState = 'paused';
+                    PokiLifecycleGuard.gameplayStop('opened stage selector');
+                }
+                renderLevelSelectGrid();
+                hideAllOverlays();
+                levelsOverlay.classList.remove('hidden');
+            });
+
+            document.getElementById('btn-close-levels').addEventListener('click', function () {
+                PokiLifecycleGuard.gameplayStop('closed stage selector');
+                hideAllOverlays();
+                menuOverlay.classList.remove('hidden');
+            });
+
+            document.getElementById('btn-restart-level').addEventListener('click', function () {
+                PokiLifecycleGuard.commercialBreak(function () {
+                    loadLevel(currentLevelIndex);
+                    startGame();
+                });
+            });
+
+            document.getElementById('btn-next-level').addEventListener('click', function () {
+                var nextIdx = (currentLevelIndex + 1) % LEVEL_DEFS.length;
+                PokiLifecycleGuard.commercialBreak(function () {
+                    loadLevel(nextIdx);
+                    startGame();
+                });
+            });
+
+            document.getElementById('btn-replay-level').addEventListener('click', function () {
+                PokiLifecycleGuard.commercialBreak(function () {
+                    loadLevel(currentLevelIndex);
+                    startGame();
+                });
+            });
+
+            document.getElementById('btn-reward-revive').addEventListener('click', function () {
+                PokiLifecycleGuard.rewardedBreak(function (success) {
+                    if (success) {
+                        instantReviveAtSafeSpot();
+                    } else {
+                        respawnAtCheckpoint();
+                    }
+                });
+            });
+
+            document.getElementById('btn-checkpoint-respawn').addEventListener('click', respawnAtCheckpoint);
+            document.getElementById('btn-pause').addEventListener('click', togglePause);
+            document.getElementById('btn-mute').addEventListener('click', function () { sfx.toggleUserMute(); });
+            document.getElementById('btn-respawn').addEventListener('click', function () {
+                if (gameState === 'playing') respawnAtCheckpoint();
+            });
+
+            // ============================================================
+            // FIXED-STEP KINEMATICS, COLLISIONS & CAMERA UPDATE
+            // ============================================================
+            function executeJump(isDouble) {
+                player.vel.y = isDouble ? PHYSICS.doubleJumpForce : PHYSICS.jumpForce;
+                if (!isDouble && player.standingPlatform) {
+                    player.vel.y += Math.max(0, player.standingPlatform.vel.y * 0.5);
+                }
+                player.grounded = false;
+                player.standingPlatform = null;
+                player.coyoteTimer = 0;
+                player.jumpBufferTimer = 0;
+
+                player.squash.set(0.72, 1.38, 0.72);
+                sfx.jump(isDouble);
+                spawnParticles(
+                    new THREE.Vector3(player.pos.x, player.pos.y + 0.1, player.pos.z),
+                    isDouble ? 14 : 9,
+                    isDouble ? 0x38bdf8 : 0xe2e8f0,
+                    isDouble ? 4.8 : 3.2,
+                    0.45,
+                    isDouble ? 0.95 : 0.75
+                );
+            }
+
+            function updatePlatforms(time, dt) {
+                for (var i = 0; i < platforms.length; i++) {
+                    var p = platforms[i];
+                    if (p.type === 'moving') {
+                        p.prevPos.copy(p.mesh.position);
+                        var offset = Math.sin(time * p.moveSpeed + p.phase) * p.moveRange;
+                        p.mesh.position.copy(p.startPos);
+                        p.mesh.position[p.moveAxis] += offset;
+                        if (dt > 0) {
+                            p.vel.subVectors(p.mesh.position, p.prevPos).divideScalar(dt);
+                        }
+                    }
+                }
+            }
+
+            function resolvePlatformCollisions(prevY) {
+                player.grounded = false;
+                player.standingPlatform = null;
+
+                for (var i = 0; i < platforms.length; i++) {
+                    var p = platforms[i];
+                    var pos = p.mesh.position;
+                    var hs = p.halfSize;
+
+                    var minX = pos.x - hs.x - player.radius * 0.85;
+                    var maxX = pos.x + hs.x + player.radius * 0.85;
+                    var minZ = pos.z - hs.z - player.radius * 0.85;
+                    var maxZ = pos.z + hs.z + player.radius * 0.85;
+                    var topY = pos.y + hs.y;
+                    var botY = pos.y - hs.y;
+
+                    if (player.pos.x >= minX && player.pos.x <= maxX && player.pos.z >= minZ && player.pos.z <= maxZ) {
+                        if (player.vel.y <= 0 && prevY >= topY - 0.35 && player.pos.y <= topY + 0.05) {
+                            player.pos.y = topY;
+                            player.vel.y = 0;
+                            player.grounded = true;
+                            player.standingPlatform = p;
+                            player.jumpsRemaining = player.maxJumps;
+                        } else if (player.vel.y > 0 && prevY + player.height <= botY + 0.25 && player.pos.y + player.height >= botY) {
+                            player.pos.y = botY - player.height;
+                            player.vel.y = 0;
+                        }
+                    }
+
+                    if (player.pos.y + player.height > botY + 0.12 && player.pos.y < topY - 0.12) {
+                        var closestX = Math.max(pos.x - hs.x, Math.min(pos.x + hs.x, player.pos.x));
+                        var closestZ = Math.max(pos.z - hs.z, Math.min(pos.z + hs.z, player.pos.z));
+                        var dx = player.pos.x - closestX;
+                        var dz = player.pos.z - closestZ;
+                        var distSq = dx * dx + dz * dz;
+                        if (distSq < player.radius * player.radius) {
+                            var dist = Math.sqrt(distSq) || 0.001;
+                            var overlap = player.radius - dist;
+                            player.pos.x += (dx / dist) * overlap;
+                            player.pos.z += (dz / dist) * overlap;
+                        }
+                    }
+                }
+            }
+
+            function checkEntityInteractions(time, dt) {
+                var playerCenter = new THREE.Vector3(player.pos.x, player.pos.y + 0.75, player.pos.z);
+
+                for (var i = 0; i < bouncePads.length; i++) {
+                    var bp = bouncePads[i];
+                    var dXZ = Math.hypot(player.pos.x - bp.pos.x, player.pos.z - bp.pos.z);
+                    if (dXZ < bp.radius && Math.abs(player.pos.y - bp.pos.y) < 0.65 && player.vel.y <= 2.0) {
+                        player.vel.y = bp.force;
+                        player.grounded = false;
+                        player.standingPlatform = null;
+                        player.jumpsRemaining = player.maxJumps;
+                        player.squash.set(0.65, 1.48, 0.65);
+                        bp.mesh.scale.y = 1.8;
+                        sfx.bounce();
+                        spawnParticles(bp.pos, 16, 0x34d399, 5.5, 0.55, 1.0);
+                    }
+                    bp.mesh.scale.y = THREE.MathUtils.lerp(bp.mesh.scale.y, 1.0, Math.min(1, 10 * dt));
+                }
+
+                for (var j = 0; j < crystals.length; j++) {
+                    var cr = crystals[j];
+                    if (cr.collected) continue;
+                    cr.mesh.rotation.y = time * 2.2 + cr.index * 0.7;
+                    cr.mesh.position.y = cr.baseY + Math.sin(time * 3.0 + cr.index) * 0.16;
+
+                    if (playerCenter.distanceTo(cr.mesh.position) < 1.15) {
+                        cr.collected = true;
+                        cr.mesh.visible = false;
+                        collectedCount++;
+                        document.getElementById('crystal-count').textContent = String(collectedCount);
+                        sfx.crystal(collectedCount);
+                        spawnParticles(cr.mesh.position, 14, 0x38bdf8, 4.6, 0.55, 0.9);
+                    }
+                }
+
+                for (var k = 0; k < checkpoints.length; k++) {
+                    var cp = checkpoints[k];
+                    cp.ringMesh.rotation.y = time * 1.6;
+                    if (!cp.activated && playerCenter.distanceTo(cp.pos) < 1.45) {
+                        cp.activated = true;
+                        cp.ringMesh.material = materials.checkpointActive;
+                        player.checkpointPos.set(cp.pos.x, cp.pos.y + 0.5, cp.pos.z);
+                        sfx.checkpoint();
+                        spawnParticles(cp.pos, 22, 0x34d399, 5.0, 0.7, 1.0);
+                        showToast('Sanctum Checkpoint Activated');
+                    }
+                }
+
+                for (var h = 0; h < hazards.length; h++) {
+                    var hz = hazards[h];
+                    hz.pivot.rotation.y += hz.speed * dt;
+
+                    var angle = hz.pivot.rotation.y;
+                    var dirX = Math.cos(angle);
+                    var dirZ = -Math.sin(angle);
+
+                    var relX = playerCenter.x - hz.pos.x;
+                    var relZ = playerCenter.z - hz.pos.z;
+                    var proj = Math.max(-hz.halfLength, Math.min(hz.halfLength, relX * dirX + relZ * dirZ));
+                    var closestX = hz.pos.x + dirX * proj;
+                    var closestZ = hz.pos.z + dirZ * proj;
+
+                    var distXZ = Math.hypot(playerCenter.x - closestX, playerCenter.z - closestZ);
+                    var distY = Math.abs(playerCenter.y - hz.pos.y);
+
+                    if (player.invulnTimer <= 0 && distXZ < player.radius + hz.radius && distY < 0.72) {
+                        triggerDefeatModal();
+                        return;
+                    }
+                }
+
+                if (goalPortal) {
+                    goalPortal.ring1.rotation.z = time * 1.1;
+                    goalPortal.ring2.rotation.z = -time * 1.8;
+                    if (playerCenter.distanceTo(goalPortal.pos) < 1.95) {
+                        triggerVictory();
+                    }
+                }
+            }
+
+            function stepPhysics(time, dt) {
+                var camRotInput = touchInput.camRotDir;
+                if (keys['KeyQ']) camRotInput += 1;
+                if (keys['KeyE']) camRotInput -= 1;
+                cameraRig.yaw += camRotInput * 2.1 * dt;
+
+                updatePlatforms(time, dt);
+                if (player.grounded && player.standingPlatform && player.standingPlatform.type === 'moving') {
+                    player.pos.addScaledVector(player.standingPlatform.vel, dt);
+                }
+
+                var forwardInput = 0;
+                var rightInput = 0;
+                if (keys['KeyW'] || keys['ArrowUp']) forwardInput += 1;
+                if (keys['KeyS'] || keys['ArrowDown']) forwardInput -= 1;
+                if (keys['KeyD'] || keys['ArrowRight']) rightInput += 1;
+                if (keys['KeyA'] || keys['ArrowLeft']) rightInput -= 1;
+
+                rightInput += touchInput.moveX;
+                forwardInput -= touchInput.moveZ;
+
+                var sinY = Math.sin(cameraRig.yaw);
+                var cosY = Math.cos(cameraRig.yaw);
+                var camForward = new THREE.Vector3(-sinY, 0, -cosY);
+                var camRight = new THREE.Vector3(cosY, 0, -sinY);
+
+                var wishDir = new THREE.Vector3()
+                    .addScaledVector(camForward, forwardInput)
+                    .addScaledVector(camRight, rightInput);
+                if (wishDir.lengthSq() > 1) wishDir.normalize();
+
+                var accel = player.grounded ? PHYSICS.groundAccel : PHYSICS.airAccel;
+                var friction = player.grounded ? PHYSICS.groundFriction : PHYSICS.airFriction;
+
+                if (wishDir.lengthSq() > 0.001) {
+                    PokiLifecycleGuard.gameplayStart('movement input');
+                    var targetVx = wishDir.x * PHYSICS.maxMoveSpeed;
+                    var targetVz = wishDir.z * PHYSICS.maxMoveSpeed;
+                    player.vel.x = THREE.MathUtils.lerp(player.vel.x, targetVx, Math.min(1, (accel / PHYSICS.maxMoveSpeed) * dt));
+                    player.vel.z = THREE.MathUtils.lerp(player.vel.z, targetVz, Math.min(1, (accel / PHYSICS.maxMoveSpeed) * dt));
+
+                    var targetYaw = Math.atan2(-wishDir.x, -wishDir.z);
+                    var diff = targetYaw - player.facingYaw;
+                    while (diff > Math.PI) diff -= Math.PI * 2;
+                    while (diff < -Math.PI) diff += Math.PI * 2;
+                    player.facingYaw += diff * Math.min(1, 14 * dt);
+                } else {
+                    var damp = Math.min(1, (friction / PHYSICS.maxMoveSpeed) * dt);
+                    player.vel.x = THREE.MathUtils.lerp(player.vel.x, 0, damp);
+                    player.vel.z = THREE.MathUtils.lerp(player.vel.z, 0, damp);
+                }
+
+                if (player.grounded) {
+                    player.coyoteTimer = PHYSICS.coyoteTime;
+                } else {
+                    player.coyoteTimer = Math.max(0, player.coyoteTimer - dt);
+                }
+
+                if (player.jumpBufferTimer > 0) {
+                    player.jumpBufferTimer = Math.max(0, player.jumpBufferTimer - dt);
+                    if (player.coyoteTimer > 0) {
+                        player.jumpsRemaining = player.maxJumps - 1;
+                        executeJump(false);
+                    } else if (player.jumpsRemaining > 0) {
+                        player.jumpsRemaining--;
+                        executeJump(true);
+                    }
+                }
+
+                var wasGrounded = player.grounded;
+                var preLandVelY = player.vel.y;
+                var prevY = player.pos.y;
+
+                player.vel.y -= PHYSICS.gravity * dt;
+                player.pos.addScaledVector(player.vel, dt);
+
+                resolvePlatformCollisions(prevY);
+
+                if (!wasGrounded && player.grounded) {
+                    var impact = Math.abs(preLandVelY);
+                    var squashAmt = Math.min(0.32, impact * 0.015);
+                    player.squash.set(1 + squashAmt, 1 - squashAmt, 1 + squashAmt);
+                    sfx.land(impact);
+                    if (impact > 4.5) {
+                        spawnParticles(player.pos, 8, 0xe2e8f0, 3.0, 0.38, 0.7);
+                    }
+                }
+
+                if (player.grounded && player.standingPlatform) {
+                    player.lastSafePos.set(
+                        player.standingPlatform.mesh.position.x,
+                        player.standingPlatform.mesh.position.y + player.standingPlatform.halfSize.y + 0.1,
+                        player.standingPlatform.mesh.position.z
+                    );
+                }
+
+                if (player.invulnTimer > 0) {
+                    player.invulnTimer = Math.max(0, player.invulnTimer - dt);
+                    playerVisual.visible = Math.floor(player.invulnTimer * 16) % 2 === 0;
+                } else {
+                    playerVisual.visible = true;
+                }
+
+                checkEntityInteractions(time, dt);
+                if (player.pos.y < -12) {
+                    triggerDefeatModal();
+                }
+
+                player.squash.lerp(new THREE.Vector3(1, 1, 1), Math.min(1, 14 * dt));
+                playerRoot.position.copy(player.pos);
+                playerVisual.rotation.y = player.facingYaw;
+                playerVisual.scale.copy(player.squash);
+
+                var horizSpeed = Math.hypot(player.vel.x, player.vel.z);
+                if (player.grounded && horizSpeed > 0.4) {
+                    player.walkCycle += horizSpeed * dt * 1.6;
+                    playerVisual.position.y = Math.abs(Math.sin(player.walkCycle)) * 0.09;
+                    playerVisual.rotation.z = Math.sin(player.walkCycle) * 0.06;
+                } else {
+                    playerVisual.position.y = THREE.MathUtils.lerp(playerVisual.position.y, 0, Math.min(1, 12 * dt));
+                    playerVisual.rotation.z = THREE.MathUtils.lerp(playerVisual.rotation.z, 0, Math.min(1, 12 * dt));
+                }
+
+                leftOrb.position.y = 0.84 + Math.sin(time * 4.0) * 0.05;
+                rightOrb.position.y = 0.84 + Math.cos(time * 4.0) * 0.05;
+
+                var shadowY = -999;
+                for (var s = 0; s < platforms.length; s++) {
+                    var sp = platforms[s];
+                    var spos = sp.mesh.position;
+                    var shs = sp.halfSize;
+                    if (Math.abs(player.pos.x - spos.x) <= shs.x && Math.abs(player.pos.z - spos.z) <= shs.z) {
+                        var top = spos.y + shs.y;
+                        if (top <= player.pos.y + 0.15 && top > shadowY) {
+                            shadowY = top;
+                        }
+                    }
+                }
+                if (shadowY > -500) {
+                    dropShadow.visible = true;
+                    dropShadow.position.set(player.pos.x, shadowY + 0.02, player.pos.z);
+                    var heightAbove = Math.max(0, player.pos.y - shadowY);
+                    var shadowScale = Math.max(0.35, 1.0 - heightAbove * 0.07);
+                    dropShadow.scale.set(shadowScale, shadowScale, 1);
+                    dropShadowMat.opacity = Math.max(0.12, 0.48 - heightAbove * 0.035);
+                } else {
+                    dropShadow.visible = false;
+                }
+
+                sunLight.position.set(player.pos.x + 14, player.pos.y + 24, player.pos.z + 12);
+                sunLight.target.position.copy(player.pos);
+                skyDome.position.copy(player.pos);
+            }
+
+            function updateCamera(dt) {
+                var lookTarget = new THREE.Vector3(player.pos.x, player.pos.y + 1.35, player.pos.z);
+                var horizDist = Math.cos(cameraRig.pitch) * cameraRig.distance;
+                var vertDist = Math.sin(cameraRig.pitch) * cameraRig.distance;
+
+                var desiredPos = new THREE.Vector3(
+                    lookTarget.x + Math.sin(cameraRig.yaw) * horizDist,
+                    lookTarget.y + vertDist,
+                    lookTarget.z + Math.cos(cameraRig.yaw) * horizDist
+                );
+
+                var smooth = Math.min(1, 11.5 * dt);
+                cameraRig.currentPos.lerp(desiredPos, smooth);
+                cameraRig.currentLook.lerp(lookTarget, Math.min(1, 16.0 * dt));
+
+                camera.position.copy(cameraRig.currentPos);
+                camera.lookAt(cameraRig.currentLook);
+            }
+
+            // ============================================================
+            // MAIN ANIMATION LOOP
+            // ============================================================
+            var lastFrameTime = performance.now();
+            var accumulator = 0;
+            var FIXED_DT = 1 / 120;
+
+            loadLevel(0);
+            sceneReadyForPoki = true;
+
+            function gameLoop(now) {
+                requestAnimationFrame(gameLoop);
+
+                var frameDt = Math.min(0.05, Math.max(0, (now - lastFrameTime) / 1000));
+                lastFrameTime = now;
+                var timeSec = now * 0.001;
+
+                if (gameState === 'playing' && !PokiLifecycleGuard.adBreakInProgress) {
+                    elapsedTime += frameDt;
+                    document.getElementById('timer-display').textContent = formatTime(elapsedTime);
+
+                    accumulator += frameDt;
+                    while (accumulator >= FIXED_DT) {
+                        stepPhysics(timeSec, FIXED_DT);
+                        accumulator -= FIXED_DT;
+                        if (gameState !== 'playing') {
+                            accumulator = 0;
+                            break;
+                        }
+                    }
+                } else {
+                    cameraRig.yaw += 0.14 * frameDt;
+                    if (goalPortal) {
+                        goalPortal.ring1.rotation.z = timeSec * 1.1;
+                        goalPortal.ring2.rotation.z = -timeSec * 1.8;
+                    }
+                    sunLight.position.set(player.pos.x + 14, player.pos.y + 24, player.pos.z + 12);
+                    sunLight.target.position.copy(player.pos);
+                }
+
+                updateParticles(frameDt);
+                updateCamera(frameDt);
+                renderer.render(scene, camera);
+
+                if (sceneReadyForPoki && PokiLifecycleGuard.initCompleted && !PokiLifecycleGuard.loadingFinishedFired) {
+                    PokiLifecycleGuard.fireGameLoadingFinishedOnce('initial scene, level & UI rendered');
+                }
+            }
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        var threeCDNs = [
+            'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js',
+            'https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js',
+            'https://unpkg.com/three@0.128.0/build/three.min.js'
+        ];
+
+        var pokiScriptPromise = loadOptionalScript('https://game-cdn.poki.com/scripts/v2/poki-sdk.js', 2000);
+
+        Promise.all([
+            loadScriptSequential(threeCDNs),
+            pokiScriptPromise
+        ]).then(function () {
+            bootGameEngine();
+            return PokiLifecycleGuard.initOnce();
+        }).then(function () {
+            PokiLifecycleGuard.fireGameLoadingFinishedOnce('SDK init resolved & world ready');
+        }).catch(function (err) {
+            PokiLifecycleGuard.initOnce().then(function () {
+                showFatalError(err.message);
+            });
+        });
+    })();
+    </script>
+</body>
+</html>
